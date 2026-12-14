@@ -76,21 +76,27 @@ function seed() {
       starts_at: inHours(-48), duration_min: 60, stream_url: '', replay_url: '', status: 'ended',
     },
   ]
-  return { users, chapters, lessons, series, lives, progress: [], series_done: [], live_messages: [], session: null }
+  return { users, chapters, lessons, series, lives, progress: [], series_done: [], live_messages: [] }
 }
 
 const load = () => JSON.parse(localStorage.getItem(KEY) || 'null') || seed()
 let db = load()
 const persist = (event) => {
   localStorage.setItem(KEY, JSON.stringify(db))
-  if (event) bus?.postMessage(event)
+  if (event) {
+    bus?.postMessage(event)
+    listeners.forEach((l) => l(event))
+  }
 }
 bus?.addEventListener('message', (e) => {
   db = load()
   listeners.forEach((l) => l(e.data))
 })
+// Session propre à chaque onglet : on peut être enseignant dans un onglet et élève dans un autre
+const session = () => sessionStorage.getItem('capbac-demo-session')
+const setSession = (v) => (v ? sessionStorage.setItem('capbac-demo-session', v) : sessionStorage.removeItem('capbac-demo-session'))
 const wait = () => new Promise((r) => setTimeout(r, 120))
-const me = () => db.users.find((u) => u.id === db.session)
+const me = () => db.users.find((u) => u.id === session())
 const strip = ({ password, ...u }) => u
 const authCbs = new Set()
 
@@ -114,7 +120,7 @@ export const demoApi = {
     if (db.users.some((u) => u.email === email)) throw new Error('Un compte existe déjà avec cet e-mail.')
     const u = { id: id(), email, password, full_name, section, lycee, role: 'student', status: 'pending', created_at: now() }
     db.users.push(u)
-    db.session = u.id
+    setSession(u.id)
     persist()
     authCbs.forEach((cb) => cb({ id: u.id, email }))
     return { needsConfirmation: false }
@@ -123,12 +129,12 @@ export const demoApi = {
     await wait()
     const u = db.users.find((x) => x.email === email && x.password === password)
     if (!u) throw new Error('E-mail ou mot de passe incorrect.')
-    db.session = u.id
+    setSession(u.id)
     persist()
     authCbs.forEach((cb) => cb({ id: u.id, email }))
   },
   async signOut() {
-    db.session = null
+    setSession(null)
     persist()
     authCbs.forEach((cb) => cb(null))
   },
@@ -158,7 +164,7 @@ export const demoApi = {
     const existing = row.id && db[table].find((r) => r.id === row.id)
     const saved = existing ? Object.assign(existing, row) : { id: id(), created_at: now(), ...row }
     if (!existing) db[table].push(saved)
-    persist()
+    persist({ table, id: saved.id })
     return structuredClone(saved)
   },
   async remove(table, rowId) {
@@ -171,21 +177,21 @@ export const demoApi = {
   },
 
   async listProgress() {
-    return db.progress.filter((p) => p.user_id === db.session)
+    return db.progress.filter((p) => p.user_id === session())
   },
   async saveProgress(lesson_id, { position_s, completed }) {
-    const row = db.progress.find((p) => p.user_id === db.session && p.lesson_id === lesson_id)
+    const row = db.progress.find((p) => p.user_id === session() && p.lesson_id === lesson_id)
     const data = { position_s: Math.floor(position_s), completed, updated_at: now() }
     if (row) Object.assign(row, data)
-    else db.progress.push({ user_id: db.session, lesson_id, ...data })
+    else db.progress.push({ user_id: session(), lesson_id, ...data })
     persist()
   },
   async listSeriesDone() {
-    return db.series_done.filter((p) => p.user_id === db.session)
+    return db.series_done.filter((p) => p.user_id === session())
   },
   async setSeriesDone(series_id, done) {
-    db.series_done = db.series_done.filter((p) => !(p.user_id === db.session && p.series_id === series_id))
-    if (done) db.series_done.push({ user_id: db.session, series_id, done_at: now() })
+    db.series_done = db.series_done.filter((p) => !(p.user_id === session() && p.series_id === series_id))
+    if (done) db.series_done.push({ user_id: session(), series_id, done_at: now() })
     persist()
   },
 
@@ -198,17 +204,18 @@ export const demoApi = {
       id: id(), live_id, user_id: u.id, author_name: u.full_name, author_role: u.role,
       body, is_question, answered: false, created_at: now(),
     })
-    persist({ live_id })
-    listeners.forEach((l) => l({ live_id }))
+    persist({ table: 'live_messages', live_id })
   },
   async setAnswered(msgId, answered) {
     const m = db.live_messages.find((x) => x.id === msgId)
     m.answered = answered
-    persist({ live_id: m.live_id })
-    listeners.forEach((l) => l({ live_id: m.live_id }))
+    persist({ table: 'live_messages', live_id: m.live_id })
   },
-  subscribeMessages(live_id, onChange) {
-    const l = (e) => e?.live_id === live_id && onChange()
+  subscribeLive(live_id, { onMessage, onLive }) {
+    const l = (e) => {
+      if (e?.table === 'live_messages' && e.live_id === live_id) onMessage()
+      if (e?.table === 'lives' && e.id === live_id) onLive()
+    }
     listeners.add(l)
     return () => listeners.delete(l)
   },

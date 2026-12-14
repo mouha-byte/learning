@@ -102,15 +102,17 @@ export const supabaseApi = {
   async setAnswered(id, answered) {
     ok(await sb.from('live_messages').update({ answered }).eq('id', id))
   },
-  // Temps réel ; si le canal échoue (quota gratuit dépassé…), on bascule en rafraîchissement toutes les 5 s.
-  subscribeMessages(live_id, onChange) {
+  // Temps réel (chat + état du direct) sur un seul canal.
+  // Si le canal échoue (quota gratuit de 200 connexions dépassé…), on bascule en rafraîchissement toutes les 10 s.
+  subscribeLive(live_id, { onMessage, onLive }) {
     let poll = null
     const startPolling = () => {
-      if (!poll) poll = setInterval(onChange, 5000)
+      if (!poll) poll = setInterval(() => (onMessage(), onLive()), 10000)
     }
     const channel = sb
       .channel(`live-${live_id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_messages', filter: `live_id=eq.${live_id}` }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_messages', filter: `live_id=eq.${live_id}` }, onMessage)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'lives', filter: `id=eq.${live_id}` }, onLive)
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') startPolling()
       })

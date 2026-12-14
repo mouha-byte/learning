@@ -174,7 +174,7 @@ create policy "chat: modérer" on public.live_messages for update using (is_staf
 create policy "chat: supprimer" on public.live_messages for delete using (is_staff());
 
 -- Chat en temps réel
-alter publication supabase_realtime add table public.live_messages;
+alter publication supabase_realtime add table public.live_messages, public.lives;
 
 -- ───────── Fichiers PDF ─────────
 insert into storage.buckets (id, name, public) values ('docs', 'docs', true) on conflict (id) do nothing;

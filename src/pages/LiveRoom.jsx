@@ -15,24 +15,36 @@ export default function LiveRoom() {
   const [text, setText] = useState('')
   const [isQ, setIsQ] = useState(false)
   const [tab, setTab] = useState('chat')
-  const [replay, setReplay] = useState('')
+  const [links, setLinks] = useState({ stream_url: '', replay_url: '' })
+  const [sendErr, setSendErr] = useState('')
   const box = useRef(null)
 
   useEffect(() => {
     const reload = () => api.listMessages(id).then(setMsgs)
     reload()
-    return api.subscribeMessages(id, (payload) => {
-      const row = payload?.new
-      if (!row?.id) return reload()
-      setMsgs((m) => (m.some((x) => x.id === row.id) ? m.map((x) => (x.id === row.id ? row : x)) : [...m, row]))
+    return api.subscribeLive(id, {
+      // Le prof démarre, termine ou publie le replay : la salle de l'élève se met à jour sans recharger
+      onLive: () => reloadLive(),
+      onMessage: (payload) => {
+        const row = payload?.new
+        if (!row?.id) return reload()
+        setMsgs((m) => (m.some((x) => x.id === row.id) ? m.map((x) => (x.id === row.id ? row : x)) : [...m, row]))
+      },
     })
-  }, [id])
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // L'état « à venir / en direct / terminé » dépend aussi de l'heure : on le recalcule chaque minute
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 60000)
+    return () => clearInterval(t)
+  }, [])
 
   useEffect(() => {
     box.current?.scrollTo(0, box.current.scrollHeight)
   }, [msgs.length, tab])
 
-  useEffect(() => setReplay(live?.replay_url || ''), [live])
+  useEffect(() => setLinks({ stream_url: live?.stream_url || '', replay_url: live?.replay_url || '' }), [live])
 
   if (live === null) return <p className="muted">Chargement…</p>
   if (!live) return <p>Direct introuvable. <Link to="/directs">Retour</Link></p>
@@ -47,10 +59,17 @@ export default function LiveRoom() {
     const body = text.trim()
     if (!body) return
     setText('')
-    await api.sendMessage(id, body, isQ)
-    setIsQ(false)
+    setSendErr('')
+    try {
+      await api.sendMessage(id, body, isQ)
+      setIsQ(false)
+    } catch (err) {
+      setText(body) // on ne perd pas le message
+      setSendErr('Message non envoyé : ' + err.message)
+    }
   }
-  const setStatus = (status) => api.save('lives', { id, status }).then(reloadLive)
+  const update = (patch) => api.save('lives', { id, ...patch }).then(reloadLive)
+  const setStatus = (status) => update({ status })
 
   return (
     <div className="stack">
@@ -79,12 +98,17 @@ export default function LiveRoom() {
                 <button className="btn sm danger" onClick={() => setStatus('ended')} disabled={live.status === 'ended'}>■ Terminer</button>
                 <button className="btn sm ghost" onClick={() => setStatus('scheduled')}>Auto (selon l'heure)</button>
               </div>
-              <form className="row" onSubmit={(e) => (e.preventDefault(), api.save('lives', { id, replay_url: replay }).then(reloadLive))}>
-                <input style={{ flex: 1, margin: 0 }} placeholder="Lien YouTube du replay" value={replay} onChange={(e) => setReplay(e.target.value)} />
+              <form className="row" onSubmit={(e) => (e.preventDefault(), update({ stream_url: links.stream_url }))}>
+                <input style={{ flex: 1, margin: 0 }} placeholder="Lien du direct YouTube" value={links.stream_url} onChange={(e) => setLinks({ ...links, stream_url: e.target.value })} />
+                <button className="btn sm">Mettre à jour</button>
+              </form>
+              <form className="row" onSubmit={(e) => (e.preventDefault(), update({ replay_url: links.replay_url }))}>
+                <input style={{ flex: 1, margin: 0 }} placeholder="Lien YouTube du replay" value={links.replay_url} onChange={(e) => setLinks({ ...links, replay_url: e.target.value })} />
                 <button className="btn sm">Publier le replay</button>
               </form>
               <p className="small muted">
-                Diffusez depuis YouTube Studio (webcam ou OBS) en visibilité « Non répertoriée », puis collez le lien dans « Gestion ».
+                Diffusez depuis YouTube Studio (webcam ou OBS) en visibilité « Non répertoriée ». YouTube enregistre le direct :
+                après la fin, le même lien sert de replay.
               </p>
             </div>
           )}
@@ -112,6 +136,7 @@ export default function LiveRoom() {
               </div>
             ))}
           </div>
+          {sendErr && <div className="alert" style={{ margin: '0 .6rem' }}>{sendErr}</div>}
           {state !== 'ended' ? (
             <form onSubmit={send}>
               <input type="text" maxLength={500} placeholder={isQ ? 'Votre question à l’enseignant…' : 'Écrire un message…'} value={text} onChange={(e) => setText(e.target.value)} />
