@@ -1,0 +1,122 @@
+import { createClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const sb = url ? createClient(url, import.meta.env.VITE_SUPABASE_ANON_KEY) : null
+
+const ok = ({ data, error }) => {
+  if (error) throw new Error(error.message)
+  return data
+}
+const uid = async () => (await sb.auth.getSession()).data.session?.user?.id
+
+export const supabaseApi = {
+  mode: 'supabase',
+
+  // ── Comptes
+  async getUser() {
+    return (await sb.auth.getSession()).data.session?.user ?? null
+  },
+  onAuthChange(cb) {
+    // setTimeout : évite un blocage connu de supabase-js quand on rappelle l'API dans ce callback
+    const { data } = sb.auth.onAuthStateChange((_e, s) => setTimeout(() => cb(s?.user ?? null), 0))
+    return () => data.subscription.unsubscribe()
+  },
+  async signUp({ email, password, full_name, section, lycee }) {
+    const { data, error } = await sb.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name, section, lycee }, emailRedirectTo: location.origin },
+    })
+    if (error) throw new Error(error.message)
+    return { needsConfirmation: !data.session }
+  },
+  async signIn({ email, password }) {
+    ok(await sb.auth.signInWithPassword({ email, password }))
+  },
+  async signOut() {
+    await sb.auth.signOut()
+  },
+  async getProfile(id) {
+    return ok(await sb.from('profiles').select('*').eq('id', id).maybeSingle())
+  },
+  async updateProfile(id, patch) {
+    ok(await sb.from('profiles').update(patch).eq('id', id))
+  },
+  async listProfiles() {
+    return ok(await sb.from('profiles').select('*').order('created_at', { ascending: false }))
+  },
+
+  // ── Contenus (chapters, lessons, series, lives)
+  async list(table, order = 'position') {
+    return ok(await sb.from(table).select('*').order(order))
+  },
+  async get(table, id) {
+    return ok(await sb.from(table).select('*').eq('id', id).maybeSingle())
+  },
+  async save(table, row) {
+    return ok(await sb.from(table).upsert(row).select().single())
+  },
+  async remove(table, id) {
+    ok(await sb.from(table).delete().eq('id', id))
+  },
+  async upload(file) {
+    const path = `${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`
+    ok(await sb.storage.from('docs').upload(path, file))
+    return sb.storage.from('docs').getPublicUrl(path).data.publicUrl
+  },
+
+  // ── Suivi élève
+  async listProgress() {
+    return ok(await sb.from('progress').select('*').eq('user_id', await uid()))
+  },
+  async saveProgress(lesson_id, { position_s, completed }) {
+    ok(
+      await sb.from('progress').upsert({
+        user_id: await uid(),
+        lesson_id,
+        position_s: Math.floor(position_s),
+        completed,
+        updated_at: new Date().toISOString(),
+      })
+    )
+  },
+  async listSeriesDone() {
+    return ok(await sb.from('series_done').select('*').eq('user_id', await uid()))
+  },
+  async setSeriesDone(series_id, done) {
+    const user_id = await uid()
+    if (done) ok(await sb.from('series_done').upsert({ user_id, series_id }))
+    else ok(await sb.from('series_done').delete().match({ user_id, series_id }))
+  },
+
+  // ── Chat du direct
+  async listMessages(live_id) {
+    const rows = ok(
+      await sb.from('live_messages').select('*').eq('live_id', live_id).order('created_at', { ascending: false }).limit(200)
+    )
+    return rows.reverse()
+  },
+  async sendMessage(live_id, body, is_question) {
+    ok(await sb.from('live_messages').insert({ live_id, body, is_question }))
+  },
+  async setAnswered(id, answered) {
+    ok(await sb.from('live_messages').update({ answered }).eq('id', id))
+  },
+  // Temps réel ; si le canal échoue (quota gratuit dépassé…), on bascule en rafraîchissement toutes les 5 s.
+  subscribeMessages(live_id, onChange) {
+    let poll = null
+    const startPolling = () => {
+      if (!poll) poll = setInterval(onChange, 5000)
+    }
+    const channel = sb
+      .channel(`live-${live_id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_messages', filter: `live_id=eq.${live_id}` }, onChange)
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') startPolling()
+      })
+    return () => {
+      clearInterval(poll)
+      sb.removeChannel(channel)
+    }
+  },
+}

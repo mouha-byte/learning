@@ -1,0 +1,130 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { useData } from '../lib/useData'
+import { fmtDateTime, liveState } from '../lib/utils'
+import VideoPlayer from '../components/VideoPlayer'
+import { LiveBadge } from './Lives'
+
+export default function LiveRoom() {
+  const { id } = useParams()
+  const { isStaff } = useAuth()
+  const [live, reloadLive] = useData(() => api.get('lives', id), [id])
+  const [msgs, setMsgs] = useState([])
+  const [text, setText] = useState('')
+  const [isQ, setIsQ] = useState(false)
+  const [tab, setTab] = useState('chat')
+  const [replay, setReplay] = useState('')
+  const box = useRef(null)
+
+  useEffect(() => {
+    const reload = () => api.listMessages(id).then(setMsgs)
+    reload()
+    return api.subscribeMessages(id, (payload) => {
+      const row = payload?.new
+      if (!row?.id) return reload()
+      setMsgs((m) => (m.some((x) => x.id === row.id) ? m.map((x) => (x.id === row.id ? row : x)) : [...m, row]))
+    })
+  }, [id])
+
+  useEffect(() => {
+    box.current?.scrollTo(0, box.current.scrollHeight)
+  }, [msgs.length, tab])
+
+  useEffect(() => setReplay(live?.replay_url || ''), [live])
+
+  if (live === null) return <p className="muted">Chargement…</p>
+  if (!live) return <p>Direct introuvable. <Link to="/directs">Retour</Link></p>
+
+  const state = liveState(live)
+  const videoUrl = state === 'ended' ? live.replay_url : live.stream_url
+  const questions = msgs.filter((m) => m.is_question)
+  const shownMsgs = tab === 'chat' ? msgs : questions
+
+  const send = async (e) => {
+    e.preventDefault()
+    const body = text.trim()
+    if (!body) return
+    setText('')
+    await api.sendMessage(id, body, isQ)
+    setIsQ(false)
+  }
+  const setStatus = (status) => api.save('lives', { id, status }).then(reloadLive)
+
+  return (
+    <div className="stack">
+      <p className="small"><Link to="/directs">← Directs</Link></p>
+      <div className="live-layout">
+        <div className="stack">
+          {state === 'scheduled' && !live.stream_url ? (
+            <div className="video video-empty">Le direct commence {fmtDateTime(live.starts_at)}</div>
+          ) : state === 'ended' && !live.replay_url ? (
+            <div className="video video-empty">Direct terminé · le replay sera bientôt publié</div>
+          ) : (
+            <VideoPlayer key={videoUrl} url={videoUrl} live={state !== 'ended'} />
+          )}
+          <div className="row spread">
+            <h1>{live.title}</h1>
+            <LiveBadge live={live} />
+          </div>
+          <p className="muted">{fmtDateTime(live.starts_at)} · {live.duration_min} min</p>
+          {live.description && <p>{live.description}</p>}
+
+          {isStaff && (
+            <div className="card stack">
+              <h3>Animer le direct</h3>
+              <div className="row">
+                <button className="btn sm ok" onClick={() => setStatus('live')} disabled={live.status === 'live'}>▶ Démarrer</button>
+                <button className="btn sm danger" onClick={() => setStatus('ended')} disabled={live.status === 'ended'}>■ Terminer</button>
+                <button className="btn sm ghost" onClick={() => setStatus('scheduled')}>Auto (selon l'heure)</button>
+              </div>
+              <form className="row" onSubmit={(e) => (e.preventDefault(), api.save('lives', { id, replay_url: replay }).then(reloadLive))}>
+                <input style={{ flex: 1, margin: 0 }} placeholder="Lien YouTube du replay" value={replay} onChange={(e) => setReplay(e.target.value)} />
+                <button className="btn sm">Publier le replay</button>
+              </form>
+              <p className="small muted">
+                Diffusez depuis YouTube Studio (webcam ou OBS) en visibilité « Non répertoriée », puis collez le lien dans « Gestion ».
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="card chat">
+          <div className="tabs" style={{ padding: '.6rem .6rem 0', margin: 0 }}>
+            <button className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>Chat</button>
+            <button className={tab === 'q' ? 'on' : ''} onClick={() => setTab('q')}>
+              Questions ({questions.filter((q) => !q.answered).length})
+            </button>
+          </div>
+          <div className="chat-msgs" ref={box}>
+            {!shownMsgs.length && <p className="small muted">{tab === 'chat' ? 'Aucun message.' : 'Aucune question.'}</p>}
+            {shownMsgs.map((m) => (
+              <div key={m.id} className={`msg ${m.is_question ? 'q' : ''} ${m.answered ? 'answered' : ''} ${m.author_role !== 'student' ? 'teacher' : ''}`}>
+                <b>{m.author_name || 'Élève'}{m.author_role !== 'student' && ' 🎓'}</b>
+                {m.is_question && <span className="badge amber" style={{ marginRight: '.35rem' }}>{m.answered ? 'Répondu' : 'Question'}</span>}
+                {m.body}
+                {isStaff && m.is_question && (
+                  <button className="btn sm ghost" style={{ marginLeft: '.4rem', minHeight: 26 }} onClick={() => api.setAnswered(m.id, !m.answered)}>
+                    {m.answered ? 'Rouvrir' : '✓ Répondu'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {state !== 'ended' ? (
+            <form onSubmit={send}>
+              <input type="text" maxLength={500} placeholder={isQ ? 'Votre question à l’enseignant…' : 'Écrire un message…'} value={text} onChange={(e) => setText(e.target.value)} />
+              <button className="btn sm">Envoyer</button>
+              {!isStaff && (
+                <label className="check"><input type="checkbox" checked={isQ} onChange={(e) => setIsQ(e.target.checked)} /> C'est une question pour l'enseignant</label>
+              )}
+            </form>
+          ) : (
+            <p className="small muted" style={{ padding: '.75rem 1rem', margin: 0, borderTop: '1px solid var(--line)' }}>Le chat est fermé.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

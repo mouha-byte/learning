@@ -1,0 +1,23 @@
+# Sauvegarde quotidienne gratuite de la base Supabase (le plan gratuit n'en fait pas).
+# Secret à créer dans GitHub > Settings > Secrets > Actions : SUPABASE_DB_URL
+# (Supabase > Connect > Session pooler, URI avec le mot de passe de la base).
+name: Sauvegarde quotidienne
+on:
+  schedule:
+    - cron: '0 2 * * *'   # chaque nuit à 2 h UTC (3 h à Tunis)
+  workflow_dispatch:
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: supabase/setup-cli@v1
+      - name: Dump
+        run: |
+          supabase db dump --db-url "${{ secrets.SUPABASE_DB_URL }}" -f schema.sql
+          supabase db dump --db-url "${{ secrets.SUPABASE_DB_URL }}" -f data.sql --data-only
+          supabase db dump --db-url "${{ secrets.SUPABASE_DB_URL }}" -f auth.sql --data-only --schema auth
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_id }}
+          path: '*.sql'
+          retention-days: 30

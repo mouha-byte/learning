@@ -1,0 +1,84 @@
+# Cap Bac · V1
+
+Cours vidéo, séries corrigées et cours en direct d'Histoire-Géographie (Bac Économie-gestion et Lettres).
+Web responsive (mobile, tablette, ordinateur), sans IA.
+
+## Lancer en local (mode démo, sans aucun compte)
+
+```bash
+npm install
+npm run dev
+```
+
+Ouvrez http://localhost:5173. Sans clés Supabase, l'application tourne en **mode démo** : les données sont stockées dans
+le navigateur. Comptes de démo (mot de passe `demo1234`) : `admin@capbac.tn`, `prof@capbac.tn`, `eleve@capbac.tn`, `attente@capbac.tn`.
+
+## Les plateformes (toutes gratuites)
+
+| Besoin du cahier des charges | Plateforme | Clé / réglage |
+|---|---|---|
+| Base PostgreSQL, comptes par e-mail, fichiers PDF, chat temps réel, région Europe | **Supabase** (supabase.com) | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
+| Vidéo à la demande (pas de vidéo sur notre serveur) | **YouTube**, vidéos « Non répertoriées » | aucune clé, on colle le lien |
+| Direct | **YouTube Live** (YouTube Studio, webcam ou OBS) | aucune clé, chaîne vérifiée par téléphone, 24 h d'attente la 1re fois |
+| Code source + sauvegarde quotidienne | **GitHub** (Actions) | secret `SUPABASE_DB_URL` |
+| Hébergement, HTTPS, déploiement continu, test + production | **Vercel** (vercel.com) | les 2 variables Supabase |
+| Domaine | Sous-domaine `*.vercel.app` gratuit ; domaine `.tn` payant chez un registrar agréé ATI | DNS vers Vercel |
+| Envoi des e-mails de confirmation (optionnel) | **Resend** (resend.com, 3 000 e-mails/mois) | SMTP dans Supabase |
+
+Seules les **2 clés Supabase** sont nécessaires pour faire marcher l'application.
+
+## Mise en ligne pas à pas
+
+### 1. Supabase (environ 10 min)
+1. Créez un compte sur supabase.com, puis **New project**, région **Central EU (Frankfurt)**. Notez le mot de passe de la base.
+2. **SQL Editor**, collez `supabase/schema.sql`, cliquez sur **Run**. Facultatif : `supabase/seed.sql` (chapitres de départ).
+3. **Authentication > Sign In / Providers > Email** : désactivez **Confirm email**. L'administrateur valide de toute façon chaque
+   inscription, et le service d'e-mails gratuit de Supabase est limité à quelques envois par heure. Pour garder la confirmation,
+   branchez Resend dans **Authentication > Emails > SMTP Settings**.
+4. **Authentication > URL Configuration** : *Site URL* = l'adresse Vercel (étape 3).
+5. **Project Settings > API** : copiez *Project URL* et la clé *anon public*.
+
+### 2. En local avec Supabase
+```bash
+cp .env.example .env.local
+```
+Collez les 2 valeurs dans `.env.local`, puis `npm run dev`. Inscrivez-vous sur le site, puis dans le **SQL Editor** :
+```sql
+update public.profiles set role = 'admin', status = 'active' where email = 'VOTRE_EMAIL';
+```
+Vous êtes administrateur. Depuis **Inscriptions**, passez un compte en *Enseignant* pour un professeur.
+
+### 3. GitHub + Vercel (environ 5 min)
+1. Créez un dépôt **privé** sur GitHub et poussez le code.
+2. Sur vercel.com, connectez-vous avec GitHub, **Add New > Project**, choisissez le dépôt (Vite est détecté tout seul).
+3. **Environment Variables** : ajoutez `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`, puis **Deploy**.
+4. Chaque `git push` sur `main` met la **production** à jour. Chaque autre branche ou PR crée une **URL de test** (preview).
+   Pour une base de test séparée, créez un 2e projet Supabase gratuit et mettez ses clés sur l'environnement *Preview* de Vercel.
+
+### 4. Sauvegarde quotidienne
+Le plan gratuit de Supabase ne fait pas de sauvegarde. Le fichier `.github/workflows/backup.yml` exporte la base chaque nuit
+(conservée 30 jours dans GitHub). Dans GitHub > **Settings > Secrets and variables > Actions**, créez `SUPABASE_DB_URL` :
+Supabase > **Connect** > *Session pooler*, URI avec votre mot de passe.
+
+## Utilisation par l'enseignant
+- **Gestion > Cours** : chapitre, titre, lien YouTube de la vidéo (mise en ligne en « Non répertoriée »), PDF.
+- **Gestion > Séries** : énoncé (texte et/ou PDF), étapes de correction, vidéo de correction.
+- **Gestion > Directs** : date, heure, lien du direct YouTube. Dans la salle : *Démarrer*, *Terminer*, marquer les questions
+  « répondu », puis coller le lien du replay (YouTube garde l'enregistrement du direct automatiquement).
+
+## Limites du gratuit, à connaître
+- **Supabase gratuit** : 500 Mo de base, 1 Go de fichiers, 50 000 utilisateurs, **200 connexions temps réel simultanées**.
+  Au-delà de 200 spectateurs dans le chat, l'application passe automatiquement en rafraîchissement toutes les 5 s.
+  Pour 500 élèves en direct avec un chat vraiment instantané, passez au plan **Pro (25 $/mois)**, qui inclut aussi les sauvegardes quotidiennes.
+- Un projet Supabase gratuit est **mis en pause après 7 jours sans activité** (il se relance en un clic).
+- La vidéo YouTube supporte sans problème 500 spectateurs et plus.
+
+## Structure
+```
+src/lib/api.js           choisit Supabase ou le mode démo
+src/lib/supabaseApi.js   accès aux données (Supabase)
+src/lib/demoApi.js       mode démo (localStorage)
+src/components/VideoPlayer.jsx   lecteur avec reprise (YouTube ou .mp4/.m3u8)
+src/pages/               écrans (cours, séries, directs, gestion, inscriptions…)
+supabase/schema.sql      tables, rôles et sécurité (RLS)
+```
