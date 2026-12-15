@@ -6,7 +6,7 @@ import { downloadIcs, fmtDay, fmtTime, googleCalendarUrl, liveState } from '../l
 export function LiveBadge({ live }) {
   const st = liveState(live)
   if (st === 'live') return <span className="badge red"><span className="live-dot" />En direct</span>
-  if (st === 'ended') return <span className="badge gray">{live.replay_url ? 'Replay' : 'Terminé'}</span>
+  if (st === 'ended') return <span className="badge gray">{live.replay_url || live.stream_url ? 'Replay' : 'Terminé'}</span>
   return <span className="badge">À venir</span>
 }
 

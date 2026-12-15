@@ -20,6 +20,7 @@ le navigateur. Comptes de démo (mot de passe `demo1234`) : `admin@capbac.tn`, `
 | Base PostgreSQL, comptes par e-mail, fichiers PDF, chat temps réel, région Europe | **Supabase** (supabase.com) | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
 | Vidéo à la demande (pas de vidéo sur notre serveur) | **YouTube**, vidéos « Non répertoriées » | aucune clé, on colle le lien |
 | Direct | **YouTube Live** (YouTube Studio, webcam ou OBS) | aucune clé, chaîne vérifiée par téléphone, 24 h d'attente la 1re fois |
+| Direct trouvé automatiquement (facultatif) | **Google Cloud**, API YouTube Data v3 | `VITE_GOOGLE_CLIENT_ID` (identifiant public) |
 | Code source + sauvegarde quotidienne | **GitHub** (Actions) | secret `SUPABASE_DB_URL` |
 | Hébergement, HTTPS, déploiement continu, test + production | **Vercel** (vercel.com) | les 2 variables Supabase |
 | Domaine | Sous-domaine `*.vercel.app` gratuit ; domaine `.tn` payant chez un registrar agréé ATI | DNS vers Vercel |
@@ -60,11 +61,27 @@ Le plan gratuit de Supabase ne fait pas de sauvegarde. Le fichier `.github/workf
 (conservée 30 jours dans GitHub). Dans GitHub > **Settings > Secrets and variables > Actions**, créez `SUPABASE_DB_URL` :
 Supabase > **Connect** > *Session pooler*, URI avec votre mot de passe.
 
+### 5. Directs automatiques (facultatif, environ 10 min)
+Sans ce réglage, l'enseignant colle le lien YouTube dans la salle. Avec lui, il clique sur **Connecter YouTube** dans la salle et
+lance son direct dans YouTube Studio : la salle le trouve (même « Non répertorié »), démarre, puis se termine avec lui, et la vidéo
+devient le replay.
+1. console.cloud.google.com : créez un projet (gratuit, sans carte bancaire).
+2. **API et services > Bibliothèque** : activez **YouTube Data API v3**.
+3. **Écran de consentement OAuth** (*Google Auth Platform*) : type **Externe**, nom « Cap Bac », votre e-mail. Dans **Audience**,
+   laissez l'état *En test* et ajoutez comme **utilisateurs test** les comptes Google des enseignants (100 au maximum).
+4. **Clients > Créer un client** : type **Application Web**. Dans **Origines JavaScript autorisées**, mettez
+   `https://learning-mauve-eight.vercel.app` et `http://localhost:5173`. Copiez l'**ID client** (`…apps.googleusercontent.com`).
+5. Ajoutez-le dans `.env.local` et dans Vercel (*Environment Variables*) sous `VITE_GOOGLE_CLIENT_ID`, puis redéployez.
+
+Google affiche « Google n'a pas validé cette application » : cliquez sur **Continuer**, c'est normal pour une application en test.
+La connexion dure une heure ; l'app ne lit que la liste de vos directs (accès en lecture seule).
+
 ## Utilisation par l'enseignant
 - **Gestion > Cours** : chapitre, titre, lien YouTube de la vidéo (mise en ligne en « Non répertoriée »), PDF.
 - **Gestion > Séries** : énoncé (texte et/ou PDF), étapes de correction, vidéo de correction.
-- **Gestion > Directs** : date, heure, lien du direct YouTube. Dans la salle : *Démarrer*, *Terminer*, marquer les questions
-  « répondu », puis coller le lien du replay (YouTube garde l'enregistrement du direct automatiquement).
+- **Gestion > Directs** : titre, date, heure. Dans la salle : **Connecter YouTube**, puis lancez le direct dans YouTube Studio ;
+  la salle démarre et se termine toute seule (sinon : lien manuel, *Démarrer*, *Terminer*). Marquez les questions « répondu ».
+  Le replay est la vidéo du direct, YouTube l'enregistre automatiquement.
 
 ## Limites du gratuit, à connaître
 - **Supabase gratuit** : 500 Mo de base, 1 Go de fichiers, 50 000 utilisateurs, **200 connexions temps réel simultanées**.

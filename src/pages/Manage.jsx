@@ -55,8 +55,8 @@ const FORMS = {
       ['description', 'Description', 'textarea'],
       ['starts_at', 'Date et heure', 'datetime'],
       ['duration_min', 'Durée (min)', 'number'],
-      ['stream_url', 'Lien du direct YouTube', 'video'],
-      ['replay_url', 'Lien du replay', 'video'],
+      ['stream_url', 'Lien du direct YouTube (facultatif : trouvé dans la salle via « Connecter YouTube »)', 'video'],
+      ['replay_url', 'Lien du replay (facultatif : sinon la vidéo du direct)', 'video'],
     ],
   },
 }

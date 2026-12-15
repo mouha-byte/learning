@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/useData'
-import { fmtDateTime, liveState } from '../lib/utils'
+import { fmtDateTime, liveState, youtubeId } from '../lib/utils'
+import { connectYouTube, findMyLive, isLiveOver, preloadGoogle, savedToken, youtubeLinkEnabled } from '../lib/youtube'
 import VideoPlayer from '../components/VideoPlayer'
 import { LiveBadge } from './Lives'
 
@@ -11,6 +12,8 @@ export default function LiveRoom() {
   const { id } = useParams()
   const { isStaff } = useAuth()
   const [live, reloadLive] = useData(() => api.get('lives', id), [id])
+  const [token, setToken] = useState(savedToken) // connexion YouTube de l'enseignant
+  const [ytMsg, setYtMsg] = useState('')
   const [msgs, setMsgs] = useState([])
   const [text, setText] = useState('')
   const [isQ, setIsQ] = useState(false)
@@ -44,13 +47,50 @@ export default function LiveRoom() {
     box.current?.scrollTo(0, box.current.scrollHeight)
   }, [msgs.length, tab])
 
+  // Enseignant connecté à YouTube : toutes les 15 s, on cherche son direct en cours,
+  // puis on démarre la salle ; quand le direct s'arrête sur YouTube, on termine la salle (la vidéo devient le replay)
+  const auto = youtubeLinkEnabled && isStaff && live && liveState(live) !== 'ended'
+  useEffect(() => {
+    if (auto) preloadGoogle().catch(() => {})
+  }, [auto])
+  useEffect(() => {
+    if (!auto || !token) return
+    let stop = false
+    const check = async () => {
+      try {
+        const vid = youtubeId(live.stream_url)
+        if (!vid) {
+          const b = await findMyLive(token)
+          if (stop) return
+          if (!b) return setYtMsg('Connecté · en attente de votre direct sur YouTube…')
+          setYtMsg(`✓ Direct trouvé : « ${b.title} »`)
+          await api.save('lives', { id, stream_url: `https://youtu.be/${b.id}`, status: 'live' })
+          reloadLive()
+        } else if (live.status === 'live' && (await isLiveOver(vid, token)) && !stop) {
+          await api.save('lives', { id, status: 'ended' })
+          reloadLive()
+        } else if (!stop) setYtMsg('✓ Direct relié à YouTube : la salle se terminera avec lui')
+      } catch (err) {
+        if (stop) return
+        setYtMsg(err.message)
+        if (!savedToken()) setToken(null)
+      }
+    }
+    check()
+    const t = setInterval(check, 15000)
+    return () => ((stop = true), clearInterval(t))
+  }, [auto, token, live?.stream_url, live?.status]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const connect = () => connectYouTube().then(setToken, (err) => setYtMsg(err.message))
+
   useEffect(() => setLinks({ stream_url: live?.stream_url || '', replay_url: live?.replay_url || '' }), [live])
 
   if (live === null) return <p className="muted">Chargement…</p>
   if (!live) return <p>Direct introuvable. <Link to="/directs">Retour</Link></p>
 
   const state = liveState(live)
-  const videoUrl = state === 'ended' ? live.replay_url : live.stream_url
+  // Après la fin, YouTube garde l'enregistrement du direct à la même adresse : c'est le replay
+  const videoUrl = state === 'ended' ? live.replay_url || live.stream_url : live.stream_url
   const questions = msgs.filter((m) => m.is_question)
   const shownMsgs = tab === 'chat' ? msgs : questions
 
@@ -76,9 +116,9 @@ export default function LiveRoom() {
       <p className="small"><Link to="/directs">← Directs</Link></p>
       <div className="live-layout">
         <div className="stack">
-          {state === 'scheduled' && !live.stream_url ? (
+          {state === 'scheduled' && !videoUrl ? (
             <div className="video video-empty">Le direct commence {fmtDateTime(live.starts_at)}</div>
-          ) : state === 'ended' && !live.replay_url ? (
+          ) : state === 'ended' && !videoUrl ? (
             <div className="video video-empty">Direct terminé · le replay sera bientôt publié</div>
           ) : (
             <VideoPlayer key={videoUrl} url={videoUrl} live={state !== 'ended'} />
@@ -98,18 +138,33 @@ export default function LiveRoom() {
                 <button className="btn sm danger" onClick={() => setStatus('ended')} disabled={live.status === 'ended'}>■ Terminer</button>
                 <button className="btn sm ghost" onClick={() => setStatus('scheduled')}>Auto (selon l'heure)</button>
               </div>
-              <form className="row" onSubmit={(e) => (e.preventDefault(), update({ stream_url: links.stream_url }))}>
-                <input style={{ flex: 1, margin: 0 }} placeholder="Lien du direct YouTube" value={links.stream_url} onChange={(e) => setLinks({ ...links, stream_url: e.target.value })} />
-                <button className="btn sm">Mettre à jour</button>
-              </form>
-              <form className="row" onSubmit={(e) => (e.preventDefault(), update({ replay_url: links.replay_url }))}>
-                <input style={{ flex: 1, margin: 0 }} placeholder="Lien YouTube du replay" value={links.replay_url} onChange={(e) => setLinks({ ...links, replay_url: e.target.value })} />
-                <button className="btn sm">Publier le replay</button>
-              </form>
-              <p className="small muted">
-                Diffusez depuis YouTube Studio (webcam ou OBS) en visibilité « Non répertoriée ». YouTube enregistre le direct :
-                après la fin, le même lien sert de replay.
-              </p>
+              {youtubeLinkEnabled ? (
+                <div className="stack" style={{ gap: '.4rem' }}>
+                  <p className="small muted" style={{ margin: 0 }}>
+                    Automatique : lancez le direct dans YouTube Studio (webcam ou OBS, « Non répertoriée »). La salle le trouve,
+                    démarre, puis se termine avec lui ; la vidéo devient le replay.
+                  </p>
+                  {!token && state !== 'ended' && (
+                    <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={connect}>Connecter YouTube</button>
+                  )}
+                  {ytMsg && state !== 'ended' && <p className="small" style={{ margin: 0 }}><b>{ytMsg}</b></p>}
+                </div>
+              ) : (
+                <p className="small muted" style={{ margin: 0 }}>
+                  Collez le lien du direct ci-dessous. Pour qu'il soit trouvé automatiquement, ajoutez VITE_GOOGLE_CLIENT_ID (voir README).
+                </p>
+              )}
+              <details open={!youtubeLinkEnabled}>
+                <summary className="small">Lien manuel (facultatif)</summary>
+                <form className="row" onSubmit={(e) => (e.preventDefault(), update({ stream_url: links.stream_url }))}>
+                  <input style={{ flex: 1, margin: 0 }} placeholder="Lien du direct YouTube" value={links.stream_url} onChange={(e) => setLinks({ ...links, stream_url: e.target.value })} />
+                  <button className="btn sm">Mettre à jour</button>
+                </form>
+                <form className="row" onSubmit={(e) => (e.preventDefault(), update({ replay_url: links.replay_url }))}>
+                  <input style={{ flex: 1, margin: 0 }} placeholder="Autre vidéo pour le replay (sinon : celle du direct)" value={links.replay_url} onChange={(e) => setLinks({ ...links, replay_url: e.target.value })} />
+                  <button className="btn sm">Publier le replay</button>
+                </form>
+              </details>
             </div>
           )}
         </div>
