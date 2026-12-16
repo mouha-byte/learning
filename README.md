@@ -20,6 +20,7 @@ le navigateur. Comptes de démo (mot de passe `demo1234`) : `admin@capbac.tn`, `
 | Base PostgreSQL, comptes par e-mail, fichiers PDF, chat temps réel, région Europe | **Supabase** (supabase.com) | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
 | Vidéo à la demande (pas de vidéo sur notre serveur) | **YouTube**, vidéos « Non répertoriées » | aucune clé, on colle le lien |
 | Direct | **YouTube Live** (YouTube Studio, webcam ou OBS) | aucune clé, chaîne vérifiée par téléphone, 24 h d'attente la 1re fois |
+| Direct depuis le navigateur de l'enseignant (caméra + micro, sans logiciel) | **Cloudflare Realtime** (1 000 Go/mois gratuits ≈ 40 h de cours pour 50 élèves) | `CF_REALTIME_APP_ID` + `CF_REALTIME_APP_TOKEN` (secrète, côté serveur Vercel) |
 | Direct trouvé automatiquement (facultatif) | **Google Cloud**, API YouTube Data v3 | `VITE_GOOGLE_CLIENT_ID` (identifiant public) |
 | Code source + sauvegarde quotidienne | **GitHub** (Actions) | secret `SUPABASE_DB_URL` |
 | Hébergement, HTTPS, déploiement continu, test + production | **Vercel** (vercel.com) | les 2 variables Supabase |
@@ -61,7 +62,21 @@ Le plan gratuit de Supabase ne fait pas de sauvegarde. Le fichier `.github/workf
 (conservée 30 jours dans GitHub). Dans GitHub > **Settings > Secrets and variables > Actions**, créez `SUPABASE_DB_URL` :
 Supabase > **Connect** > *Session pooler*, URI avec votre mot de passe.
 
-### 5. Directs automatiques (facultatif, environ 10 min)
+### 5. Direct depuis le navigateur (environ 5 min)
+L'enseignant clique sur **🎥 Diffuser depuis ce navigateur** dans la salle : sa caméra et son micro partent vers les élèves, qui
+regardent dans la même salle. Aucun logiciel, aucune appli.
+1. dash.cloudflare.com : créez un compte gratuit.
+2. Menu **Realtime** (ou *Calls*) > **Serverless SFU** > **Create** : nom « Cap Bac ». Copiez l'**App ID** et l'**App Token**.
+3. Vercel > projet > **Settings > Environment Variables** : `CF_REALTIME_APP_ID` et `CF_REALTIME_APP_TOKEN` (cochez *Sensitive*),
+   puis **Deployments > Redeploy**. Le token ne va jamais dans le navigateur : la fonction `api/rtc.js` l'utilise côté serveur.
+4. Supabase > SQL Editor : lancez `supabase/003_direct_navigateur.sql`.
+
+Le cours est enregistré dans le navigateur de l'enseignant ; à la fin, la salle propose de télécharger la vidéo. Mettez-la sur
+YouTube en « Non répertoriée » et collez son lien dans **Lien du replay**. (L'envoi automatique sur YouTube n'est pas possible :
+YouTube verrouille en « privé » les vidéos envoyées par une application qu'il n'a pas auditée.)
+Fonctionne sur ordinateur (Chrome, Edge, Firefox, Safari) et sur téléphone ; une connexion fibre ou 4G stable est conseillée.
+
+### 6. Directs YouTube automatiques (facultatif, environ 10 min)
 Sans ce réglage, l'enseignant colle le lien YouTube dans la salle. Avec lui, il ouvre le direct **depuis la plateforme** :
 **Connecter YouTube**, puis **🔴 Ouvrir le direct**. La plateforme crée le direct YouTube « Non répertorié » et affiche une adresse et
 une clé de diffusion permanentes, à coller une seule fois dans OBS Studio (ordinateur) ou Larix Broadcaster (téléphone, gratuit).

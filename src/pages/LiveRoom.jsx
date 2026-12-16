@@ -6,6 +6,7 @@ import { useData } from '../lib/useData'
 import { fmtDateTime, liveState, youtubeId } from '../lib/utils'
 import { connectYouTube, createLive, findMyLive, getIngest, isLiveOver, preloadGoogle, savedToken, youtubeLinkEnabled } from '../lib/youtube'
 import VideoPlayer from '../components/VideoPlayer'
+import { Broadcaster, RtcViewer, StreamVideo } from '../components/BrowserLive'
 import { LiveBadge } from './Lives'
 
 export default function LiveRoom() {
@@ -16,6 +17,7 @@ export default function LiveRoom() {
   const [ytMsg, setYtMsg] = useState('')
   const [ingest, setIngest] = useState(null) // adresse et clé de diffusion (affichées à l'enseignant seulement)
   const [busy, setBusy] = useState(false)
+  const [localStream, setLocalStream] = useState(null) // aperçu de l'enseignant qui diffuse depuis ce navigateur
   const [actErr, setActErr] = useState('') // erreur d'enregistrement d'une action de l'enseignant
   const [msgs, setMsgs] = useState([])
   const [text, setText] = useState('')
@@ -52,7 +54,7 @@ export default function LiveRoom() {
 
   // Enseignant connecté à YouTube : toutes les 15 s, on cherche son direct en cours,
   // puis on démarre la salle ; quand le direct s'arrête sur YouTube, on termine la salle (la vidéo devient le replay)
-  const auto = youtubeLinkEnabled && isStaff && live && liveState(live) !== 'ended'
+  const auto = youtubeLinkEnabled && isStaff && live && !live.rtc_session && liveState(live) !== 'ended'
   useEffect(() => {
     if (auto) preloadGoogle().catch(() => {})
   }, [auto])
@@ -139,7 +141,11 @@ export default function LiveRoom() {
       <p className="small"><Link to="/directs">← Directs</Link></p>
       <div className="live-layout">
         <div className="stack">
-          {state === 'scheduled' && !videoUrl ? (
+          {localStream ? (
+            <div className="video"><StreamVideo stream={localStream} muted /></div>
+          ) : live.rtc_session && state !== 'ended' ? (
+            <RtcViewer key={live.rtc_session} sessionId={live.rtc_session} />
+          ) : state === 'scheduled' && !videoUrl ? (
             <div className="video video-empty">Le direct commence {fmtDateTime(live.starts_at)}</div>
           ) : state === 'ended' && !videoUrl ? (
             <div className="video video-empty">Direct terminé · le replay sera bientôt publié</div>
@@ -162,6 +168,14 @@ export default function LiveRoom() {
                 <button className="btn sm ghost" onClick={() => setStatus('scheduled')}>Auto (selon l'heure)</button>
               </div>
               {actErr && <div className="alert" style={{ margin: 0 }}>{actErr}</div>}
+              <Broadcaster
+                live={live}
+                onLocalStream={setLocalStream}
+                onSave={(patch) => api.save('lives', { id, ...patch }).then(reloadLive)}
+              />
+              <details>
+                <summary className="small">Autre méthode : YouTube (OBS, téléphone ou YouTube Studio)</summary>
+                <div className="stack" style={{ gap: '.5rem', marginTop: '.5rem' }}>
               {youtubeLinkEnabled ? (
                 <div className="stack" style={{ gap: '.5rem' }}>
                   {state !== 'ended' && !token && (
@@ -203,8 +217,10 @@ export default function LiveRoom() {
                   Collez le lien du direct ci-dessous. Pour ouvrir le direct d'ici, ajoutez VITE_GOOGLE_CLIENT_ID (voir README).
                 </p>
               )}
+                </div>
+              </details>
               <details open={!youtubeLinkEnabled}>
-                <summary className="small">Lien manuel (facultatif)</summary>
+                <summary className="small">Lien manuel (direct YouTube ou replay)</summary>
                 <form className="row" onSubmit={(e) => (e.preventDefault(), update({ stream_url: links.stream_url }))}>
                   <input style={{ flex: 1, margin: 0 }} placeholder="Lien du direct YouTube" value={links.stream_url} onChange={(e) => setLinks({ ...links, stream_url: e.target.value })} />
                   <button className="btn sm">Mettre à jour</button>

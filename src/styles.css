@@ -161,3 +161,6 @@ table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th, td { text-align: left; padding: .6rem .4rem; border-top: 1px solid var(--line); vertical-align: middle; }
 th { color: var(--muted); font-weight: 600; font-size: .8rem; border-top: 0; }
 .table-wrap { overflow-x: auto; }
+/* Direct depuis le navigateur */
+.video-overlay { position: absolute; inset: 0; }
+.video .unmute { position: absolute; left: .75rem; bottom: .75rem; }

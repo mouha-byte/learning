@@ -13,6 +13,9 @@ export const supabaseApi = {
   mode: 'supabase',
 
   // ── Comptes
+  async accessToken() {
+    return (await sb.auth.getSession()).data.session?.access_token ?? null
+  },
   async getUser() {
     return (await sb.auth.getSession()).data.session?.user ?? null
   },

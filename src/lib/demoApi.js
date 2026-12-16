@@ -107,6 +107,9 @@ export const demoApi = {
     location.reload()
   },
 
+  async accessToken() {
+    return null // la diffusion depuis le navigateur demande Supabase + Cloudflare
+  },
   async getUser() {
     const u = me()
     return u ? { id: u.id, email: u.email } : null

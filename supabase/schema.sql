@@ -98,6 +98,7 @@ create table if not exists public.lives (
   duration_min int not null default 60,
   stream_url text default '',                 -- lien YouTube Live
   replay_url text default '',
+  rtc_session text,                           -- direct depuis le navigateur (session Cloudflare Realtime)
   status text not null default 'scheduled' check (status in ('scheduled', 'live', 'ended')),
   created_at timestamptz not null default now()
 );
