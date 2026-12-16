@@ -17,17 +17,20 @@ async function call(body) {
   return data
 }
 
-// Enseignant : publie les pistes du flux (caméra + micro). Renvoie la connexion et l'identifiant de session.
-export async function publish(stream) {
+// Enseignant : publie les pistes du flux (caméra + micro) sur le direct liveId. Le serveur vérifie qu'il est
+// le seul à diffuser (force : un admin reprend la main). Renvoie la connexion et l'identifiant de session.
+export async function publish(stream, liveId, force = false) {
   const pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' })
   const trs = stream.getTracks().map((track) => pc.addTransceiver(track, { direction: 'sendonly' }))
   await pc.setLocalDescription(await pc.createOffer())
   const { sessionId, sdp } = await call({
     action: 'publish',
+    liveId,
+    force,
     sdp: pc.localDescription.sdp,
     tracks: trs.map((t) => ({ mid: t.mid, trackName: t.sender.track.kind })),
   })
-  await pc.setRemoteDescription({ type: 'answer', sdp })
+  await pc.setRemoteDescription({ type: 'answer', sdp }).catch((e) => (pc.close(), Promise.reject(e)))
   return { pc, sessionId }
 }
 

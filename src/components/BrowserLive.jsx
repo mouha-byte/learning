@@ -53,7 +53,8 @@ export function RtcViewer({ sessionId }) {
 }
 
 // Enseignant : diffuse sa caméra et son micro depuis le navigateur, et enregistre le cours.
-export function Broadcaster({ live, onSave, onLocalStream }) {
+// Une seule personne diffuse : les autres enseignants voient qui diffuse (un admin peut reprendre la main).
+export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
   const [on, setOn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -80,7 +81,8 @@ export function Broadcaster({ live, onSave, onLocalStream }) {
     onLocalStream(null)
   }
 
-  const start = async () => {
+  const start = async (force = false) => {
+    if (force && !confirm(`Couper la diffusion de ${live.rtc_host_name} et diffuser à sa place ?`)) return
     setBusy(true)
     setErr('')
     try {
@@ -90,7 +92,7 @@ export function Broadcaster({ live, onSave, onLocalStream }) {
       })
       s.current.stream = stream
       onLocalStream(stream)
-      const { pc, sessionId } = await publish(stream)
+      const { pc } = await publish(stream, live.id, force) // le serveur enregistre la session et le verrou
       s.current.pc = pc
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'failed') setErr('Connexion au serveur vidéo perdue : arrêtez puis relancez la diffusion.')
@@ -109,7 +111,7 @@ export function Broadcaster({ live, onSave, onLocalStream }) {
         recorder.start(5000)
         s.current.recorder = recorder
       }
-      await onSave({ rtc_session: sessionId, status: 'live' })
+      await onSave({}) // recharge le direct
       setOn(true)
     } catch (e) {
       stopAll()
@@ -126,7 +128,7 @@ export function Broadcaster({ live, onSave, onLocalStream }) {
     if (!confirm('Terminer le direct pour tous les élèves ?')) return
     stopAll()
     setOn(false)
-    await onSave({ rtc_session: null, status: 'ended' })
+    await onSave({ rtc_session: null, rtc_host: null, rtc_host_name: null, status: 'ended' })
   }
 
   const toggle = (kind, value, set) => {
@@ -134,11 +136,23 @@ export function Broadcaster({ live, onSave, onLocalStream }) {
     set(value)
   }
 
+  const otherHost = live.rtc_host && live.rtc_host !== me && live.status !== 'ended'
+
   return (
     <div className="stack" style={{ gap: '.5rem' }}>
-      {!on ? (
-        <button type="button" className="btn ok" style={{ alignSelf: 'flex-start' }} onClick={start} disabled={busy}>
-          {busy ? 'Connexion…' : '🎥 Diffuser depuis ce navigateur'}
+      {!on && otherHost ? (
+        <div className="alert info" style={{ margin: 0 }}>
+          🔴 <b>{live.rtc_host_name}</b> diffuse ce direct. Une seule personne peut diffuser : vous pouvez regarder et répondre
+          aux questions.
+          {isAdmin && (
+            <button type="button" className="btn sm ghost" style={{ marginLeft: '.5rem' }} onClick={() => start(true)} disabled={busy}>
+              Reprendre la main
+            </button>
+          )}
+        </div>
+      ) : !on ? (
+        <button type="button" className="btn ok" style={{ alignSelf: 'flex-start' }} onClick={() => start()} disabled={busy}>
+          {busy ? 'Connexion…' : live.rtc_host === me ? '🎥 Reprendre la diffusion' : '🎥 Diffuser depuis ce navigateur'}
         </button>
       ) : (
         <div className="row">
@@ -149,7 +163,7 @@ export function Broadcaster({ live, onSave, onLocalStream }) {
         </div>
       )}
       {err && <div className="alert" style={{ margin: 0 }}>{err}</div>}
-      {!on && !record && (
+      {!on && !record && !otherHost && (
         <p className="small muted" style={{ margin: 0 }}>
           Caméra et micro de cet appareil, sans autre logiciel. Gardez cet onglet ouvert pendant tout le cours ; le cours est
           enregistré sur cet appareil pour le replay.

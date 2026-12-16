@@ -11,7 +11,7 @@ import { LiveBadge } from './Lives'
 
 export default function LiveRoom() {
   const { id } = useParams()
-  const { isStaff } = useAuth()
+  const { isStaff, isAdmin, user } = useAuth()
   const [live, reloadLive] = useData(() => api.get('lives', id), [id])
   const [token, setToken] = useState(savedToken) // connexion YouTube de l'enseignant
   const [ytMsg, setYtMsg] = useState('')
@@ -25,6 +25,7 @@ export default function LiveRoom() {
   const [tab, setTab] = useState('chat')
   const [links, setLinks] = useState({ stream_url: '', replay_url: '' })
   const [sendErr, setSendErr] = useState('')
+  const [cooldown, setCooldown] = useState(false) // anti-spam : 5 s entre deux messages d'élève
   const box = useRef(null)
 
   useEffect(() => {
@@ -125,6 +126,7 @@ export default function LiveRoom() {
     try {
       await api.sendMessage(id, body, isQ)
       setIsQ(false)
+      if (!isStaff) (setCooldown(true), setTimeout(() => setCooldown(false), 5000))
     } catch (err) {
       setText(body) // on ne perd pas le message
       setSendErr('Message non envoyé : ' + err.message)
@@ -134,7 +136,10 @@ export default function LiveRoom() {
     setActErr('')
     return api.save('lives', { id, ...patch }).then(reloadLive, (err) => setActErr('Non enregistré : ' + err.message))
   }
-  const setStatus = (status) => update({ status })
+  // Terminer libère aussi le verrou de diffusion
+  const setStatus = (status) => update(status === 'ended' ? { status, rtc_session: null, rtc_host: null, rtc_host_name: null } : { status })
+  // Quand quelqu'un d'autre diffuse depuis son navigateur, les autres enseignants ne touchent pas aux commandes
+  const canControl = !live.rtc_host || (live.rtc_host === user?.id && !localStream)
 
   return (
     <div className="stack">
@@ -162,17 +167,20 @@ export default function LiveRoom() {
           {isStaff && (
             <div className="card stack">
               <h3>Animer le direct</h3>
-              <div className="row">
+              {canControl && <div className="row">
                 <button className="btn sm ok" onClick={() => setStatus('live')} disabled={live.status === 'live'}>▶ Démarrer</button>
                 <button className="btn sm danger" onClick={() => setStatus('ended')} disabled={live.status === 'ended'}>■ Terminer</button>
                 <button className="btn sm ghost" onClick={() => setStatus('scheduled')}>Auto (selon l'heure)</button>
-              </div>
+              </div>}
               {actErr && <div className="alert" style={{ margin: 0 }}>{actErr}</div>}
               <Broadcaster
                 live={live}
+                me={user?.id}
+                isAdmin={isAdmin}
                 onLocalStream={setLocalStream}
-                onSave={(patch) => api.save('lives', { id, ...patch }).then(reloadLive)}
+                onSave={(patch) => (Object.keys(patch).length ? api.save('lives', { id, ...patch }) : Promise.resolve()).then(reloadLive)}
               />
+              {canControl && <>
               <details>
                 <summary className="small">Autre méthode : YouTube (OBS, téléphone ou YouTube Studio)</summary>
                 <div className="stack" style={{ gap: '.5rem', marginTop: '.5rem' }}>
@@ -230,6 +238,7 @@ export default function LiveRoom() {
                   <button className="btn sm">Publier le replay</button>
                 </form>
               </details>
+              </>}
             </div>
           )}
         </div>
@@ -260,7 +269,7 @@ export default function LiveRoom() {
           {state !== 'ended' ? (
             <form onSubmit={send}>
               <input type="text" maxLength={500} placeholder={isQ ? 'Votre question à l’enseignant…' : 'Écrire un message…'} value={text} onChange={(e) => setText(e.target.value)} />
-              <button className="btn sm">Envoyer</button>
+              <button className="btn sm" disabled={cooldown}>{cooldown ? '…' : 'Envoyer'}</button>
               {!isStaff && (
                 <label className="check"><input type="checkbox" checked={isQ} onChange={(e) => setIsQ(e.target.checked)} /> C'est une question pour l'enseignant</label>
               )}

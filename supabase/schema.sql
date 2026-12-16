@@ -99,6 +99,8 @@ create table if not exists public.lives (
   stream_url text default '',                 -- lien YouTube Live
   replay_url text default '',
   rtc_session text,                           -- direct depuis le navigateur (session Cloudflare Realtime)
+  rtc_host uuid,                              -- seule personne autorisée à diffuser ce direct
+  rtc_host_name text,
   status text not null default 'scheduled' check (status in ('scheduled', 'live', 'ended')),
   created_at timestamptz not null default now()
 );
@@ -138,6 +140,12 @@ create or replace function public.fill_message_author() returns trigger language
 begin
   new.user_id := auth.uid();
   select full_name, role into new.author_name, new.author_role from profiles where id = auth.uid();
+  -- Anti-spam : un élève attend 5 s entre deux messages
+  if new.author_role = 'student' and exists (
+    select 1 from live_messages where user_id = new.user_id and created_at > now() - interval '5 seconds'
+  ) then
+    raise exception 'Attendez quelques secondes avant d''envoyer un autre message.';
+  end if;
   return new;
 end $$;
 drop trigger if exists fill_message_author on public.live_messages;
