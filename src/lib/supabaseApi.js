@@ -53,8 +53,10 @@ export const supabaseApi = {
   async get(table, id) {
     return ok(await sb.from(table).select('*').eq('id', id).maybeSingle())
   },
-  async save(table, row) {
-    return ok(await sb.from(table).upsert(row).select().single())
+  // Avec id : mise à jour des seuls champs donnés (un upsert partiel échoue sur les colonnes obligatoires comme title)
+  async save(table, { id, ...fields }) {
+    const q = id ? sb.from(table).update(fields).eq('id', id) : sb.from(table).insert(fields)
+    return ok(await q.select().single())
   },
   async remove(table, id) {
     ok(await sb.from(table).delete().eq('id', id))

@@ -16,6 +16,7 @@ export default function LiveRoom() {
   const [ytMsg, setYtMsg] = useState('')
   const [ingest, setIngest] = useState(null) // adresse et clé de diffusion (affichées à l'enseignant seulement)
   const [busy, setBusy] = useState(false)
+  const [actErr, setActErr] = useState('') // erreur d'enregistrement d'une action de l'enseignant
   const [msgs, setMsgs] = useState([])
   const [text, setText] = useState('')
   const [isQ, setIsQ] = useState(false)
@@ -88,14 +89,14 @@ export default function LiveRoom() {
   // « Ouvrir le direct » : la plateforme crée le direct YouTube, les élèves voient la salle passer en direct
   const openLive = async () => {
     setBusy(true)
-    setYtMsg('')
+    setActErr('')
     try {
       const b = await createLive(token, live)
       setIngest(b)
       await api.save('lives', { id, stream_url: `https://youtu.be/${b.id}`, status: 'live' })
       reloadLive()
     } catch (err) {
-      setYtMsg(err.message)
+      setActErr(err.message)
       if (!savedToken()) setToken(null)
     }
     setBusy(false)
@@ -127,7 +128,10 @@ export default function LiveRoom() {
       setSendErr('Message non envoyé : ' + err.message)
     }
   }
-  const update = (patch) => api.save('lives', { id, ...patch }).then(reloadLive)
+  const update = (patch) => {
+    setActErr('')
+    return api.save('lives', { id, ...patch }).then(reloadLive, (err) => setActErr('Non enregistré : ' + err.message))
+  }
   const setStatus = (status) => update({ status })
 
   return (
@@ -157,6 +161,7 @@ export default function LiveRoom() {
                 <button className="btn sm danger" onClick={() => setStatus('ended')} disabled={live.status === 'ended'}>■ Terminer</button>
                 <button className="btn sm ghost" onClick={() => setStatus('scheduled')}>Auto (selon l'heure)</button>
               </div>
+              {actErr && <div className="alert" style={{ margin: 0 }}>{actErr}</div>}
               {youtubeLinkEnabled ? (
                 <div className="stack" style={{ gap: '.5rem' }}>
                   {state !== 'ended' && !token && (
