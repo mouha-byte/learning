@@ -41,7 +41,7 @@ function seed() {
       id: id(), chapter_id: chapters[0].id, kind: 'essai', position: 1,
       title: 'Essai : la bipolarisation du monde (1947-1962)',
       statement: 'Montrez comment le monde s’est divisé en deux blocs entre 1947 et 1962.',
-      statement_pdf_url: '', correction_video_url: '',
+      statement_pdf_url: '', correction_pdf_url: '', correction_video_url: '',
       steps: [
         { title: 'Analyser le sujet', body: 'Bornes : 1947 (doctrine Truman) – 1962 (crise de Cuba). Mot-clé : bipolarisation.' },
         { title: 'Introduction', body: 'Amorce sur la fin de la guerre, problématique, annonce du plan en deux parties.' },
@@ -54,7 +54,7 @@ function seed() {
       id: id(), chapter_id: chapters[2].id, kind: 'questions', position: 1,
       title: 'Questions : les acteurs de la mondialisation',
       statement: '1) Définissez une FTN.\n2) Citez deux pôles de la Triade.\n3) Expliquez le rôle de l’OMC.',
-      statement_pdf_url: '', correction_video_url: '',
+      statement_pdf_url: '', correction_pdf_url: '', correction_video_url: '',
       steps: [
         { title: 'Question 1', body: 'Entreprise qui a son siège dans un pays et des filiales dans plusieurs autres.' },
         { title: 'Question 2', body: 'Amérique du Nord, Union européenne, Asie de l’Est.' },

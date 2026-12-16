@@ -15,7 +15,7 @@ import Manage from './pages/Manage'
 import Privacy from './pages/Privacy'
 
 export default function App() {
-  const { loading, user, profile, isActive, isStaff, isAdmin } = useAuth()
+  const { loading, user, profile, isActive, isAdmin } = useAuth()
   const loc = useLocation()
   if (loading) return <div className="main muted">Chargement…</div>
 
@@ -40,20 +40,17 @@ export default function App() {
   }
   if (!isActive) return <>{demo}<Pending profile={profile} /></>
 
+  // La gestion des contenus et des inscriptions est réservée à l'administrateur
   const links = [
-    ['/', '🏠', 'Accueil'],
-    ['/cours', '🎬', 'Cours'],
-    ['/series', '📝', 'Séries'],
-    ['/directs', '🔴', 'Directs'],
-    ...(isStaff ? [['/gestion', '🛠️', 'Gestion']] : []),
-    ...(isAdmin ? [['/admin', '👥', 'Inscriptions']] : []),
-    ['/profil', '👤', 'Profil'],
+    ['/', 'Accueil'],
+    ['/cours', 'Cours'],
+    ['/series', 'Séries'],
+    ['/directs', 'Directs'],
+    ...(isAdmin ? [['/gestion', 'Gestion'], ['/admin', 'Inscriptions']] : []),
+    ['/profil', 'Profil'],
   ]
-  const nav = links.map(([to, icon, label]) => (
-    <NavLink key={to} to={to} end={to === '/'}>
-      <span>{icon}</span>
-      {label}
-    </NavLink>
+  const nav = links.map(([to, label]) => (
+    <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>
   ))
 
   return (
@@ -61,7 +58,7 @@ export default function App() {
       {demo}
       <header className="topbar">
         <NavLink to="/" className="logo">Cap <b>Bac</b></NavLink>
-        <nav className="nav">{links.map(([to, , label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}</nav>
+        <nav className="nav">{nav}</nav>
       </header>
       <main className="main">
         <Routes>
@@ -73,7 +70,7 @@ export default function App() {
           <Route path="/directs" element={<Lives />} />
           <Route path="/directs/:id" element={<LiveRoom />} />
           <Route path="/profil" element={<Profile />} />
-          {isStaff && <Route path="/gestion" element={<Manage />} />}
+          {isAdmin && <Route path="/gestion" element={<Manage />} />}
           {isAdmin && <Route path="/admin" element={<Admin />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

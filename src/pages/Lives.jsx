@@ -5,8 +5,8 @@ import { downloadIcs, fmtDay, fmtTime, googleCalendarUrl, liveState } from '../l
 
 export function LiveBadge({ live }) {
   const st = liveState(live)
-  if (st === 'live') return <span className="badge red"><span className="live-dot" />En direct</span>
-  if (st === 'ended') return <span className="badge gray">{live.replay_url || live.stream_url ? 'Replay' : 'Terminé'}</span>
+  if (st === 'live') return <span className="badge red">En direct</span>
+  if (st === 'ended') return <span className="badge gray">{live.replay_url ? 'Replay' : 'Terminé'}</span>
   return <span className="badge">À venir</span>
 }
 
@@ -39,8 +39,8 @@ export default function Lives() {
                 </div>
                 <div className="row">
                   <Link className="btn sm" to={`/directs/${l.id}`}>{liveState(l) === 'live' ? 'Rejoindre' : 'Ouvrir la salle'}</Link>
-                  <a className="btn sm ghost" href={googleCalendarUrl(l)} target="_blank" rel="noreferrer">🔔 Google Agenda</a>
-                  <button className="btn sm ghost" onClick={() => downloadIcs(l)}>📅 Rappel (.ics)</button>
+                  <a className="btn sm ghost" href={googleCalendarUrl(l)} target="_blank" rel="noreferrer">Ajouter à Google Agenda</a>
+                  <button className="btn sm ghost" onClick={() => downloadIcs(l)}>Rappel (.ics)</button>
                 </div>
               </div>
             ))}

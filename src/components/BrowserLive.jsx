@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { publish, recorderType, watch } from '../lib/rtc'
+import { connectYouTube, preloadGoogle, savedToken, uploadReplay, youtubeLinkEnabled } from '../lib/youtube'
 
 // Vidéo d'un flux (aperçu de l'enseignant, ou direct reçu par l'élève)
 function StreamVideo({ stream, muted }) {
@@ -46,13 +47,14 @@ export function RtcViewer({ sessionId }) {
       {stream && <StreamVideo stream={stream} muted={muted} />}
       {msg && <div className="video-empty video-overlay">{msg}</div>}
       {stream && muted && (
-        <button className="btn sm unmute" onClick={() => setMuted(false)}>🔊 Activer le son</button>
+        <button className="btn sm unmute" onClick={() => setMuted(false)}>Activer le son</button>
       )}
     </div>
   )
 }
 
-// Enseignant : diffuse sa caméra et son micro depuis le navigateur, et enregistre le cours.
+// Enseignant : diffuse sa caméra et son micro depuis le site, enregistre le cours, puis envoie
+// l'enregistrement sur sa chaîne YouTube à la fin (replay automatique dans la salle).
 // Une seule personne diffuse : les autres enseignants voient qui diffuse (un admin peut reprendre la main).
 export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
   const [on, setOn] = useState(false)
@@ -60,16 +62,21 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
   const [err, setErr] = useState('')
   const [mic, setMic] = useState(true)
   const [cam, setCam] = useState(true)
-  const [record, setRecord] = useState(null) // { url, name } du fichier enregistré
-  const s = useRef({}) // stream, pc, recorder, chunks
+  const [record, setRecord] = useState(null) // { url, name } : copie locale de l'enregistrement
+  const [upload, setUpload] = useState(null) // { progress, done, msg, error }
+  const s = useRef({}) // stream, pc, recorder, finished (promesse du fichier)
 
-  // Fermer l'onglet pendant le direct coupe l'image des élèves : on prévient
   useEffect(() => {
-    if (!on) return
+    if (youtubeLinkEnabled) preloadGoogle().catch(() => {})
+  }, [])
+  // Fermer l'onglet pendant le direct ou l'envoi du replay : on prévient
+  const sending = upload && !upload.done && !upload.error
+  useEffect(() => {
+    if (!on && !sending) return
     const warn = (e) => (e.preventDefault(), (e.returnValue = ''))
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
-  }, [on])
+  }, [on, sending])
   useEffect(() => () => stopAll(), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const stopAll = () => {
@@ -77,15 +84,25 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
     if (recorder?.state === 'recording') recorder.stop()
     pc?.close()
     stream?.getTracks().forEach((t) => t.stop())
-    s.current = {}
+    s.current = { finished: s.current.finished }
     onLocalStream(null)
   }
 
+  // La fenêtre Google doit s'ouvrir pendant le clic : on la demande avant toute attente
+  const askYouTube = () =>
+    youtubeLinkEnabled && !savedToken()
+      ? connectYouTube().catch((e) => (setErr(`YouTube : ${e.message}. Le cours sera proposé au téléchargement à la fin.`), null))
+      : Promise.resolve(savedToken())
+
   const start = async (force = false) => {
     if (force && !confirm(`Couper la diffusion de ${live.rtc_host_name} et diffuser à sa place ?`)) return
+    const yt = askYouTube()
     setBusy(true)
     setErr('')
+    setRecord(null)
+    setUpload(null)
     try {
+      await yt
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 25 } },
         audio: { echoCancellation: true, noiseSuppression: true },
@@ -97,17 +114,13 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'failed') setErr('Connexion au serveur vidéo perdue : arrêtez puis relancez la diffusion.')
       }
-      // Enregistrement local du cours pour le replay
+      // Enregistrement du cours pour le replay
       const type = recorderType()
       if (type) {
         const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1_000_000 })
         const chunks = []
         recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data)
-        recorder.onstop = () => {
-          const blob = new Blob(chunks, { type: type.split(';')[0] })
-          const ext = type.includes('mp4') ? 'mp4' : 'webm'
-          setRecord({ url: URL.createObjectURL(blob), name: `${live.title.replace(/[^\w\- ]+/g, '').trim() || 'direct'}.${ext}` })
-        }
+        s.current.finished = new Promise((res) => (recorder.onstop = () => res(new Blob(chunks, { type: type.split(';')[0] }))))
         recorder.start(5000)
         s.current.recorder = recorder
       }
@@ -116,7 +129,7 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
     } catch (e) {
       stopAll()
       setErr(
-        e.name === 'NotAllowedError' ? 'Autorisez la caméra et le micro (icône à gauche de l’adresse), puis réessayez.'
+        e.name === 'NotAllowedError' ? 'Autorisez la caméra et le micro (à gauche de l’adresse du site), puis réessayez.'
         : e.name === 'NotFoundError' ? 'Aucune caméra ou micro trouvé sur cet appareil.'
         : e.message
       )
@@ -126,9 +139,32 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
 
   const stop = async () => {
     if (!confirm('Terminer le direct pour tous les élèves ?')) return
+    const yt = askYouTube() // la connexion YouTube dure 1 h : on la renouvelle si besoin, pendant le clic
+    const finished = s.current.finished
     stopAll()
     setOn(false)
-    await onSave({ rtc_session: null, rtc_host: null, rtc_host_name: null, status: 'ended' })
+    await onSave({ rtc_session: null, rtc_host: null, rtc_host_name: null, status: 'ended' }).catch((e) => setErr(e.message))
+    if (!finished) return
+    const blob = await finished
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm'
+    setRecord({ url: URL.createObjectURL(blob), name: `${live.title.replace(/[^\w\- ]+/g, '').trim() || 'direct'}.${ext}` })
+    const token = await yt
+    if (!token) return
+    setUpload({ progress: 0 })
+    try {
+      const day = new Date(live.starts_at).toLocaleDateString('fr-FR')
+      const v = await uploadReplay(token, blob, { title: `${live.title} (${day})`, description: live.description }, (progress) => setUpload({ progress }))
+      await onSave({ replay_url: `https://youtu.be/${v.id}` })
+      setUpload({
+        done: true,
+        msg: v.privacy === 'private'
+          ? 'Vidéo envoyée, mais YouTube l’a mise en privé : les élèves ne peuvent pas la voir tant que l’application n’est pas validée par YouTube (voir README).'
+          : 'Replay publié : les élèves le voient dans la salle. YouTube peut mettre quelques minutes à le traiter.',
+        error: v.privacy === 'private',
+      })
+    } catch (e) {
+      setUpload({ error: true, msg: `Le replay n’a pas pu être envoyé : ${e.message}. Téléchargez la vidéo ci-dessous pour la garder.` })
+    }
   }
 
   const toggle = (kind, value, set) => {
@@ -137,12 +173,13 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
   }
 
   const otherHost = live.rtc_host && live.rtc_host !== me && live.status !== 'ended'
+  const stale = !on && live.rtc_host === me && live.status !== 'ended' // diffusion coupée (page rechargée)
 
   return (
-    <div className="stack" style={{ gap: '.5rem' }}>
-      {!on && otherHost ? (
+    <div className="stack" style={{ gap: '.6rem' }}>
+      {otherHost && !on ? (
         <div className="alert info" style={{ margin: 0 }}>
-          🔴 <b>{live.rtc_host_name}</b> diffuse ce direct. Une seule personne peut diffuser : vous pouvez regarder et répondre
+          <b>{live.rtc_host_name}</b> diffuse ce direct. Une seule personne peut diffuser : vous pouvez regarder et répondre
           aux questions.
           {isAdmin && (
             <button type="button" className="btn sm ghost" style={{ marginLeft: '.5rem' }} onClick={() => start(true)} disabled={busy}>
@@ -150,30 +187,46 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
             </button>
           )}
         </div>
-      ) : !on ? (
-        <button type="button" className="btn ok" style={{ alignSelf: 'flex-start' }} onClick={() => start()} disabled={busy}>
-          {busy ? 'Connexion…' : live.rtc_host === me ? '🎥 Reprendre la diffusion' : '🎥 Diffuser depuis ce navigateur'}
-        </button>
-      ) : (
+      ) : on ? (
         <div className="row">
-          <span className="badge red">● Vous êtes en direct</span>
-          <button type="button" className="btn sm ghost" onClick={() => toggle('audio', !mic, setMic)}>{mic ? '🎙️ Couper le micro' : '🔇 Activer le micro'}</button>
-          <button type="button" className="btn sm ghost" onClick={() => toggle('video', !cam, setCam)}>{cam ? '📷 Couper la caméra' : '🚫 Activer la caméra'}</button>
-          <button type="button" className="btn sm danger" onClick={stop}>■ Arrêter le direct</button>
+          <span className="badge red">Vous êtes en direct</span>
+          <button type="button" className="btn sm ghost" onClick={() => toggle('audio', !mic, setMic)}>{mic ? 'Couper le micro' : 'Activer le micro'}</button>
+          <button type="button" className="btn sm ghost" onClick={() => toggle('video', !cam, setCam)}>{cam ? 'Couper la caméra' : 'Activer la caméra'}</button>
+          <button type="button" className="btn sm danger" onClick={stop}>Terminer le direct</button>
         </div>
-      )}
+      ) : live.status !== 'ended' ? (
+        <div className="row">
+          <button type="button" className="btn ok" onClick={() => start()} disabled={busy}>
+            {busy ? 'Connexion…' : stale ? 'Reprendre la diffusion' : 'Démarrer la diffusion'}
+          </button>
+          {stale && (
+            <button type="button" className="btn ghost" onClick={() => onSave({ rtc_session: null, rtc_host: null, rtc_host_name: null, status: 'ended' })}>
+              Terminer le direct
+            </button>
+          )}
+        </div>
+      ) : !record && !upload ? (
+        <p className="small muted" style={{ margin: 0 }}>Ce direct est terminé.{live.replay_url ? ' Le replay est en ligne.' : ''}</p>
+      ) : null}
+
       {err && <div className="alert" style={{ margin: 0 }}>{err}</div>}
-      {!on && !record && !otherHost && (
+      {!on && !record && !otherHost && live.status !== 'ended' && (
         <p className="small muted" style={{ margin: 0 }}>
-          Caméra et micro de cet appareil, sans autre logiciel. Gardez cet onglet ouvert pendant tout le cours ; le cours est
-          enregistré sur cet appareil pour le replay.
+          La caméra et le micro de cet appareil sont diffusés aux élèves dans la salle. Gardez cet onglet ouvert pendant tout le
+          cours. {youtubeLinkEnabled && 'Au démarrage, connectez votre chaîne YouTube : à la fin, le cours y est enregistré et devient le replay.'}
         </p>
       )}
-      {record && (
-        <div className="alert ok" style={{ margin: 0 }}>
-          Enregistrement du cours prêt : <a href={record.url} download={record.name}><b>télécharger la vidéo</b></a>. Mettez-la
-          en ligne sur YouTube en « Non répertoriée », puis collez son lien dans « Lien du replay » ci-dessous.
+      {upload && !upload.done && !upload.error && (
+        <div className="alert info stack" style={{ margin: 0, gap: '.4rem' }}>
+          <span>Envoi du replay sur YouTube : {Math.round((upload.progress || 0) * 100)} %. Gardez cet onglet ouvert.</span>
+          <div className="bar"><i style={{ width: `${(upload.progress || 0) * 100}%` }} /></div>
         </div>
+      )}
+      {upload?.msg && <div className={`alert ${upload.error ? '' : 'ok'}`} style={{ margin: 0 }}>{upload.msg}</div>}
+      {record && (
+        <p className="small" style={{ margin: 0 }}>
+          Copie du cours sur cet appareil : <a href={record.url} download={record.name}>télécharger la vidéo</a>.
+        </p>
       )}
     </div>
   )

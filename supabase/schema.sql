@@ -84,6 +84,7 @@ create table if not exists public.series (
   kind text not null default 'essai' check (kind in ('essai', 'questions')),
   statement text default '',
   statement_pdf_url text default '',
+  correction_pdf_url text default '',          -- réponses en PDF (facultatif)
   steps jsonb not null default '[]',          -- [{ "title": "...", "body": "..." }]
   correction_video_url text default '',
   position int not null default 0,
@@ -168,9 +169,11 @@ create policy "profil: modifier le sien ou admin" on public.profiles for update 
 do $$ declare t text; begin
   foreach t in array array['chapters', 'lessons', 'series', 'lives'] loop
     execute format('create policy "lecture élèves acceptés" on public.%I for select using (is_active())', t);
-    execute format('create policy "gestion enseignants" on public.%I for all using (is_staff()) with check (is_staff())', t);
+    execute format('create policy "gestion admin" on public.%I for all using (is_admin()) with check (is_admin())', t);
   end loop;
 end $$;
+-- Les enseignants animent les directs (démarrer, terminer, replay) sans gérer les contenus
+create policy "directs: animer" on public.lives for update using (is_staff()) with check (is_staff());
 
 create policy "progression perso" on public.progress for all
   using (user_id = auth.uid() and is_active()) with check (user_id = auth.uid() and is_active());
@@ -187,7 +190,7 @@ alter publication supabase_realtime add table public.live_messages, public.lives
 
 -- ───────── Fichiers PDF ─────────
 insert into storage.buckets (id, name, public) values ('docs', 'docs', true) on conflict (id) do nothing;
-create policy "PDF: dépôt enseignants" on storage.objects for insert to authenticated
-  with check (bucket_id = 'docs' and public.is_staff());
-create policy "PDF: suppression enseignants" on storage.objects for delete to authenticated
-  using (bucket_id = 'docs' and public.is_staff());
+create policy "PDF: dépôt admin" on storage.objects for insert to authenticated
+  with check (bucket_id = 'docs' and public.is_admin());
+create policy "PDF: suppression admin" on storage.objects for delete to authenticated
+  using (bucket_id = 'docs' and public.is_admin());

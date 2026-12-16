@@ -42,7 +42,7 @@ export default function Courses() {
                   const p = cat.progress[l.id]
                   return (
                     <li key={l.id}>
-                      <span className={`dot ${p?.completed ? 'done' : p ? 'half' : ''}`}>{p?.completed ? '✓' : ''}</span>
+                      <span className={`dot ${p?.completed ? 'done' : ''}`} />
                       <Link to={`/cours/${l.id}`} className="grow" style={{ color: 'inherit' }}>
                         <div style={{ fontWeight: 600 }}>{l.title}</div>
                         {l.description && <div className="small muted">{l.description}</div>}

@@ -18,10 +18,9 @@ le navigateur. Comptes de démo (mot de passe `demo1234`) : `admin@capbac.tn`, `
 | Besoin du cahier des charges | Plateforme | Clé / réglage |
 |---|---|---|
 | Base PostgreSQL, comptes par e-mail, fichiers PDF, chat temps réel, région Europe | **Supabase** (supabase.com) | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
-| Vidéo à la demande (pas de vidéo sur notre serveur) | **YouTube**, vidéos « Non répertoriées » | aucune clé, on colle le lien |
-| Direct | **YouTube Live** (YouTube Studio, webcam ou OBS) | aucune clé, chaîne vérifiée par téléphone, 24 h d'attente la 1re fois |
-| Direct depuis le navigateur de l'enseignant (caméra + micro, sans logiciel) | **Cloudflare Realtime** (1 000 Go/mois gratuits ≈ 40 h de cours pour 50 élèves) | `CF_REALTIME_APP_ID` + `CF_REALTIME_APP_TOKEN` (secrète, côté serveur Vercel) |
-| Direct trouvé automatiquement (facultatif) | **Google Cloud**, API YouTube Data v3 | `VITE_GOOGLE_CLIENT_ID` (identifiant public) |
+| Cours et séries | **Supabase Storage** (PDF) | aucune clé de plus |
+| Direct depuis le site (caméra + micro de l'enseignant, sans logiciel) | **Cloudflare Realtime** (1 000 Go/mois gratuits ≈ 40 h de cours pour 50 élèves) | `CF_REALTIME_APP_ID` + `CF_REALTIME_APP_TOKEN` (secrète, côté serveur Vercel) |
+| Replay automatique du direct | **YouTube** (chaîne de l'enseignant), via **Google Cloud** | `VITE_GOOGLE_CLIENT_ID` (identifiant public) |
 | Code source + sauvegarde quotidienne | **GitHub** (Actions) | secret `SUPABASE_DB_URL` |
 | Hébergement, HTTPS, déploiement continu, test + production | **Vercel** (vercel.com) | les 2 variables Supabase |
 | Domaine | Sous-domaine `*.vercel.app` gratuit ; domaine `.tn` payant chez un registrar agréé ATI | DNS vers Vercel |
@@ -62,58 +61,54 @@ Le plan gratuit de Supabase ne fait pas de sauvegarde. Le fichier `.github/workf
 (conservée 30 jours dans GitHub). Dans GitHub > **Settings > Secrets and variables > Actions**, créez `SUPABASE_DB_URL` :
 Supabase > **Connect** > *Session pooler*, URI avec votre mot de passe.
 
-### 5. Direct depuis le navigateur (environ 5 min)
-L'enseignant clique sur **🎥 Diffuser depuis ce navigateur** dans la salle : sa caméra et son micro partent vers les élèves, qui
-regardent dans la même salle. Aucun logiciel, aucune appli.
+### 5. Direct depuis le site (environ 5 min)
+L'enseignant clique sur **Démarrer la diffusion** dans la salle : sa caméra et son micro partent vers les élèves, qui regardent
+dans la même salle. Aucun logiciel, aucune appli. Une seule personne diffuse par direct ; les élèves regardent et écrivent.
 1. dash.cloudflare.com : créez un compte gratuit.
 2. Menu **Realtime** (ou *Calls*) > **Serverless SFU** > **Create** : nom « Cap Bac ». Copiez l'**App ID** et l'**App Token**.
 3. Vercel > projet > **Settings > Environment Variables** : `CF_REALTIME_APP_ID` et `CF_REALTIME_APP_TOKEN` (cochez *Sensitive*),
    puis **Deployments > Redeploy**. Le token ne va jamais dans le navigateur : la fonction `api/rtc.js` l'utilise côté serveur.
-4. Supabase > SQL Editor : lancez `supabase/003_direct_navigateur.sql`.
+4. Supabase > SQL Editor : lancez `supabase/003_direct_navigateur.sql` puis `supabase/004_admin_pdf.sql`.
 
-Le cours est enregistré dans le navigateur de l'enseignant ; à la fin, la salle propose de télécharger la vidéo. Mettez-la sur
-YouTube en « Non répertoriée » et collez son lien dans **Lien du replay**. (L'envoi automatique sur YouTube n'est pas possible :
-YouTube verrouille en « privé » les vidéos envoyées par une application qu'il n'a pas auditée.)
 Fonctionne sur ordinateur (Chrome, Edge, Firefox, Safari) et sur téléphone ; une connexion fibre ou 4G stable est conseillée.
 
-### 6. Directs YouTube automatiques (facultatif, environ 10 min)
-Sans ce réglage, l'enseignant colle le lien YouTube dans la salle. Avec lui, il ouvre le direct **depuis la plateforme** :
-**Connecter YouTube**, puis **🔴 Ouvrir le direct**. La plateforme crée le direct YouTube « Non répertorié » et affiche une adresse et
-une clé de diffusion permanentes, à coller une seule fois dans OBS Studio (ordinateur) ou Larix Broadcaster (téléphone, gratuit).
-Ensuite : « Démarrer le streaming » → les élèves voient le cours ; « Arrêter » → la salle se termine et la vidéo devient le replay.
-Un direct lancé depuis YouTube Studio (webcam) est aussi trouvé automatiquement.
+### 6. Replay automatique sur YouTube (environ 10 min)
+Le cours est enregistré dans le navigateur de l'enseignant. À la fin du direct, il est envoyé sur sa chaîne YouTube
+(« Non répertoriée ») et devient le replay de la salle. Au démarrage, la salle demande une fois de connecter YouTube.
 1. console.cloud.google.com : créez un projet (gratuit, sans carte bancaire).
 2. **API et services > Bibliothèque** : activez **YouTube Data API v3**.
-3. **Écran de consentement OAuth** (*Google Auth Platform*) : type **Externe**, nom « Cap Bac », votre e-mail. Dans **Audience**,
-   laissez l'état *En test* et ajoutez comme **utilisateurs test** les comptes Google des enseignants (100 au maximum).
+3. **Google Auth Platform > Audience** : type **Externe**, état *En test*, et ajoutez comme **utilisateurs test** les comptes
+   Google des enseignants (100 au maximum).
 4. **Clients > Créer un client** : type **Application Web**. Dans **Origines JavaScript autorisées**, mettez
    `https://learning-mauve-eight.vercel.app` et `http://localhost:5173`. Copiez l'**ID client** (`…apps.googleusercontent.com`).
 5. Ajoutez-le dans `.env.local` et dans Vercel (*Environment Variables*) sous `VITE_GOOGLE_CLIENT_ID`, puis redéployez.
+6. **Important** : tant que le projet Google n'a pas passé l'**audit YouTube** (formulaire gratuit « YouTube API Services – Audit
+   and Quota Extension », réponse en quelques jours ou semaines), YouTube **verrouille en privé** les vidéos envoyées par l'app :
+   les élèves ne peuvent pas les voir. La salle le signale et garde une copie téléchargeable. Après l'audit, plus rien à faire.
 
 Google affiche « Google n'a pas validé cette application » : cliquez sur **Continuer**, c'est normal pour une application en test.
-La connexion dure une heure. L'app crée et lit vos directs ; elle ne publie ni ne supprime aucune autre vidéo.
+L'app ne peut qu'envoyer des vidéos (droit « youtube.upload ») ; elle ne lit, ne modifie ni ne supprime rien d'autre.
 
-## Utilisation par l'enseignant
-- **Gestion > Cours** : chapitre, titre, lien YouTube de la vidéo (mise en ligne en « Non répertoriée »), PDF.
-- **Gestion > Séries** : énoncé (texte et/ou PDF), étapes de correction, vidéo de correction.
-- **Gestion > Directs** : titre, date, heure. Dans la salle : **Connecter YouTube**, **🔴 Ouvrir le direct**, puis « Démarrer le
-  streaming » dans OBS ou Larix ; la salle démarre et se termine toute seule (sinon : lien manuel, *Démarrer*, *Terminer*).
-  Marquez les questions « répondu ».
-  Le replay est la vidéo du direct, YouTube l'enregistre automatiquement.
+## Utilisation
+- **Gestion** (administrateur uniquement) : chapitres, cours (un PDF), séries (énoncé en PDF, réponses en PDF facultatives),
+  directs (titre, date, heure). **Inscriptions** : accepter, refuser, suspendre, donner le rôle *Enseignant*.
+- **Enseignant** : dans la salle du direct, **Démarrer la diffusion**, répondre aux questions, **Terminer le direct**.
+- **Élève** : lit les cours, fait les séries, regarde les directs et écrit dans le chat ou pose une question (5 s entre deux messages).
 
 ## Limites du gratuit, à connaître
 - **Supabase gratuit** : 500 Mo de base, 1 Go de fichiers, 50 000 utilisateurs, **200 connexions temps réel simultanées**.
   Au-delà de 200 spectateurs dans le chat, l'application passe automatiquement en rafraîchissement toutes les 5 s.
   Pour 500 élèves en direct avec un chat vraiment instantané, passez au plan **Pro (25 $/mois)**, qui inclut aussi les sauvegardes quotidiennes.
 - Un projet Supabase gratuit est **mis en pause après 7 jours sans activité** (il se relance en un clic).
-- La vidéo YouTube supporte sans problème 500 spectateurs et plus.
+- **Cloudflare Realtime gratuit** : 1 000 Go par mois (un élève consomme environ 0,45 Go par heure de direct).
 
 ## Structure
 ```
 src/lib/api.js           choisit Supabase ou le mode démo
 src/lib/supabaseApi.js   accès aux données (Supabase)
 src/lib/demoApi.js       mode démo (localStorage)
-src/components/VideoPlayer.jsx   lecteur avec reprise (YouTube ou .mp4/.m3u8)
+src/components/BrowserLive.jsx   diffusion (enseignant) et lecteur du direct (élèves)
+api/rtc.js               fonction serveur vers Cloudflare Realtime (verrou : une seule personne diffuse)
 src/pages/               écrans (cours, séries, directs, gestion, inscriptions…)
 supabase/schema.sql      tables, rôles et sécurité (RLS)
 ```

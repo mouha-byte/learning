@@ -23,9 +23,9 @@ export default function SeriesList() {
             <ul className="list">
               {cat.series.filter((s) => s.chapter_id === c.id).map((s) => (
                 <li key={s.id}>
-                  <span className={`dot ${cat.done.has(s.id) ? 'done' : ''}`}>{cat.done.has(s.id) ? '✓' : ''}</span>
+                  <span className={`dot ${cat.done.has(s.id) ? 'done' : ''}`} />
                   <Link to={`/series/${s.id}`} className="grow" style={{ color: 'inherit', fontWeight: 600 }}>{s.title}</Link>
-                  <span className="badge gray">{s.kind === 'essai' ? 'Essai' : 'Questions'}</span>
+                  {s.correction_pdf_url && <span className="badge gray">Corrigé</span>}
                 </li>
               ))}
             </ul>

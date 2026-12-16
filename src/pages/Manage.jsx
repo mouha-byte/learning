@@ -3,8 +3,6 @@ import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { fmtDateTime, SUBJECTS, toLocalInput, youtubeId } from '../lib/utils'
 
-const VIDEO_HELP = 'Lien YouTube (vidéo « Non répertoriée ») ou lien .mp4 / .m3u8'
-
 // Formulaires de chaque type de contenu : [clé, libellé, type, options]
 const FORMS = {
   chapters: {
@@ -20,28 +18,23 @@ const FORMS = {
   lessons: {
     label: 'Cours',
     title: (r) => r.title,
-    empty: { chapter_id: '', title: '', description: '', video_url: '', pdf_url: '', position: 1 },
+    empty: { chapter_id: '', title: '', pdf_url: '', position: 1 },
     fields: [
       ['chapter_id', 'Chapitre', 'chapter'],
       ['title', 'Titre de la leçon', 'text'],
-      ['description', 'Résumé', 'textarea'],
-      ['video_url', 'Vidéo', 'video'],
-      ['pdf_url', 'Support PDF', 'pdf'],
+      ['pdf_url', 'Cours en PDF', 'pdf'],
       ['position', 'Ordre', 'number'],
     ],
   },
   series: {
     label: 'Séries',
     title: (r) => r.title,
-    empty: { chapter_id: '', title: '', kind: 'essai', statement: '', statement_pdf_url: '', steps: [], correction_video_url: '', position: 1 },
+    empty: { chapter_id: '', title: '', statement_pdf_url: '', correction_pdf_url: '', position: 1 },
     fields: [
       ['chapter_id', 'Chapitre', 'chapter'],
       ['title', 'Titre', 'text'],
-      ['kind', 'Type', 'select', { essai: 'Sujet d’essai', questions: 'Questions' }],
-      ['statement', 'Énoncé', 'textarea'],
       ['statement_pdf_url', 'Énoncé en PDF', 'pdf'],
-      ['steps', 'Correction pas à pas', 'steps'],
-      ['correction_video_url', 'Correction en vidéo', 'video'],
+      ['correction_pdf_url', 'Réponses en PDF (facultatif)', 'pdf'],
       ['position', 'Ordre', 'number'],
     ],
   },
@@ -49,14 +42,13 @@ const FORMS = {
     label: 'Directs',
     order: 'starts_at',
     title: (r) => `${r.title} · ${fmtDateTime(r.starts_at)}`,
-    empty: { title: '', description: '', starts_at: new Date(Date.now() + 86400e3).toISOString(), duration_min: 60, stream_url: '', replay_url: '', status: 'scheduled' },
+    empty: { title: '', description: '', starts_at: new Date(Date.now() + 86400e3).toISOString(), duration_min: 60, replay_url: '', status: 'scheduled' },
     fields: [
       ['title', 'Titre', 'text'],
       ['description', 'Description', 'textarea'],
       ['starts_at', 'Date et heure', 'datetime'],
       ['duration_min', 'Durée (min)', 'number'],
-      ['stream_url', 'Lien du direct YouTube (facultatif : trouvé dans la salle via « Connecter YouTube »)', 'video'],
-      ['replay_url', 'Lien du replay (facultatif : sinon la vidéo du direct)', 'video'],
+      ['replay_url', 'Lien YouTube du replay (rempli automatiquement à la fin du direct)', 'video'],
     ],
   },
 }
@@ -84,7 +76,7 @@ function Field({ field, value, onChange, chapters }) {
       <label>{label}
         <input type="url" placeholder="https://youtu.be/…" value={value} onChange={(e) => onChange(e.target.value)} />
         <span className="small muted" style={{ fontWeight: 400 }}>
-          {value && !youtubeId(value) && !/\.(mp4|m3u8|webm)/.test(value) ? '⚠️ Lien non reconnu. ' : ''}{VIDEO_HELP}
+          {value && !youtubeId(value) ? 'Lien YouTube non reconnu.' : ''}
         </span>
       </label>
     )
@@ -102,28 +94,9 @@ function Field({ field, value, onChange, chapters }) {
             }} />
           {busy && <span className="small muted">Envoi…</span>}
         </div>
-        {value && <a className="small" href={value} target="_blank" rel="noreferrer">PDF actuel ↗</a>}
+        {value && <a className="small" href={value} target="_blank" rel="noreferrer">Voir le PDF actuel</a>}
       </label>
     )
-  if (type === 'steps') {
-    const steps = value || []
-    const upd = (i, patch) => onChange(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)))
-    return (
-      <div style={{ marginBottom: '.75rem' }}>
-        <b className="small">{label}</b>
-        {steps.map((s, i) => (
-          <div key={i} className="card" style={{ marginTop: '.5rem', padding: '.75rem' }}>
-            <div className="row spread"><b className="small">Étape {i + 1}</b>
-              <button type="button" className="btn sm danger" onClick={() => onChange(steps.filter((_, j) => j !== i))}>Supprimer</button>
-            </div>
-            <label>Titre<input value={s.title} onChange={(e) => upd(i, { title: e.target.value })} /></label>
-            <label style={{ margin: 0 }}>Contenu<textarea value={s.body} onChange={(e) => upd(i, { body: e.target.value })} /></label>
-          </div>
-        ))}
-        <button type="button" className="btn sm ghost" style={{ marginTop: '.5rem' }} onClick={() => onChange([...steps, { title: '', body: '' }])}>+ Ajouter une étape</button>
-      </div>
-    )
-  }
   return <label>{label}<input required={key === 'title'} value={value} onChange={(e) => onChange(e.target.value)} /></label>
 }
 
@@ -141,7 +114,7 @@ export default function Manage() {
     try {
       await api.save(table, editing)
       setEditing(null)
-      setMsg('Enregistré et publié ✓')
+      setMsg('Enregistré et publié')
       reload()
       if (table === 'chapters') reloadChapters()
     } catch (err) {
@@ -178,7 +151,7 @@ export default function Manage() {
         <div className="card" style={{ padding: '.25rem 1rem' }}>
           <div className="row spread" style={{ padding: '.6rem 0' }}>
             <b>{rows?.length ?? '…'} élément(s)</b>
-            <button className="btn sm" onClick={() => (setMsg(''), setEditing({ ...cfg.empty }))}>+ Ajouter</button>
+            <button className="btn sm" onClick={() => (setMsg(''), setEditing({ ...cfg.empty }))}>Ajouter</button>
           </div>
           <ul className="list" style={{ borderTop: '1px solid var(--line)' }}>
             {rows?.map((r) => (
@@ -188,7 +161,7 @@ export default function Manage() {
                   {r.chapter_id && <div className="small muted">{chapters?.find((c) => c.id === r.chapter_id)?.title}</div>}
                 </div>
                 <button className="btn sm ghost" onClick={() => (setMsg(''), setEditing({ ...r }))}>Modifier</button>
-                <button className="btn sm danger" onClick={() => remove(r)}>✕</button>
+                <button className="btn sm danger" onClick={() => remove(r)}>Supprimer</button>
               </li>
             ))}
           </ul>

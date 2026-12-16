@@ -13,25 +13,20 @@ export default function Home() {
 
   const completed = cat.lessons.filter((l) => cat.progress[l.id]?.completed).length
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
-  const resume = Object.values(cat.progress)
-    .filter((p) => !p.completed)
-    .sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
-    .map((p) => cat.lessons.find((l) => l.id === p.lesson_id))
-    .find(Boolean)
   const next = lives.find((l) => liveState(l) !== 'ended')
   const nextState = next && liveState(next)
 
   return (
     <div className="stack">
       <div>
-        <h1>Bonjour {profile.full_name.split(' ')[0]} 👋</h1>
+        <h1>Bonjour {profile.full_name.split(' ')[0]}</h1>
         <p className="muted">{profile.section ? `Bac ${SECTIONS[profile.section]} · ` : ''}Histoire et Géographie</p>
       </div>
 
       {next && (
         <div className="card hero">
           <div className="small" style={{ opacity: 0.85 }}>
-            {nextState === 'live' ? <><span className="live-dot" />En direct maintenant</> : 'Prochain direct'}
+            {nextState === 'live' ? 'En direct maintenant' : 'Prochain direct'}
           </div>
           <h2 style={{ margin: '.2rem 0 .4rem' }}>{next.title}</h2>
           <p style={{ opacity: 0.9 }}>{fmtDateTime(next.starts_at)}</p>
@@ -52,27 +47,17 @@ export default function Home() {
         </div>
       </div>
 
-      {resume && (
-        <Link to={`/cours/${resume.id}`} className="card row spread" style={{ color: 'inherit' }}>
-          <div>
-            <div className="muted small">Reprendre là où vous en étiez</div>
-            <h3>{resume.title}</h3>
-          </div>
-          <span className="btn sm">▶ Reprendre</span>
-        </Link>
-      )}
-
       <div className="grid">
         <Link to="/cours" className="card" style={{ color: 'inherit' }}>
-          <h3>🎬 Cours en vidéo</h3>
-          <p className="muted small">Histoire, géographie et méthodologie de l'essai, chapitre par chapitre.</p>
+          <h3>Cours</h3>
+          <p className="muted small">Histoire, géographie et méthodologie de l'essai, chapitre par chapitre, en PDF.</p>
         </Link>
         <Link to="/series" className="card" style={{ color: 'inherit' }}>
-          <h3>📝 Séries corrigées</h3>
-          <p className="muted small">Sujets d'essai et questions, correction pas à pas.</p>
+          <h3>Séries corrigées</h3>
+          <p className="muted small">Énoncés et corrections en PDF.</p>
         </Link>
         <Link to="/directs" className="card" style={{ color: 'inherit' }}>
-          <h3>🔴 Cours en direct</h3>
+          <h3>Cours en direct</h3>
           <p className="muted small">Programme, chat, questions à l'enseignant et replays.</p>
         </Link>
       </div>
