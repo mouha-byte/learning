@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/useData'
 import { fmtDateTime, liveState, youtubeId } from '../lib/utils'
-import { connectYouTube, findMyLive, isLiveOver, preloadGoogle, savedToken, youtubeLinkEnabled } from '../lib/youtube'
+import { connectYouTube, createLive, findMyLive, getIngest, isLiveOver, preloadGoogle, savedToken, youtubeLinkEnabled } from '../lib/youtube'
 import VideoPlayer from '../components/VideoPlayer'
 import { LiveBadge } from './Lives'
 
@@ -14,6 +14,8 @@ export default function LiveRoom() {
   const [live, reloadLive] = useData(() => api.get('lives', id), [id])
   const [token, setToken] = useState(savedToken) // connexion YouTube de l'enseignant
   const [ytMsg, setYtMsg] = useState('')
+  const [ingest, setIngest] = useState(null) // adresse et clé de diffusion (affichées à l'enseignant seulement)
+  const [busy, setBusy] = useState(false)
   const [msgs, setMsgs] = useState([])
   const [text, setText] = useState('')
   const [isQ, setIsQ] = useState(false)
@@ -62,7 +64,7 @@ export default function LiveRoom() {
         if (!vid) {
           const b = await findMyLive(token)
           if (stop) return
-          if (!b) return setYtMsg('Connecté · en attente de votre direct sur YouTube…')
+          if (!b) return setYtMsg('Connecté à YouTube ✓')
           setYtMsg(`✓ Direct trouvé : « ${b.title} »`)
           await api.save('lives', { id, stream_url: `https://youtu.be/${b.id}`, status: 'live' })
           reloadLive()
@@ -82,6 +84,23 @@ export default function LiveRoom() {
   }, [auto, token, live?.stream_url, live?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const connect = () => connectYouTube().then(setToken, (err) => setYtMsg(err.message))
+
+  // « Ouvrir le direct » : la plateforme crée le direct YouTube, les élèves voient la salle passer en direct
+  const openLive = async () => {
+    setBusy(true)
+    setYtMsg('')
+    try {
+      const b = await createLive(token, live)
+      setIngest(b)
+      await api.save('lives', { id, stream_url: `https://youtu.be/${b.id}`, status: 'live' })
+      reloadLive()
+    } catch (err) {
+      setYtMsg(err.message)
+      if (!savedToken()) setToken(null)
+    }
+    setBusy(false)
+  }
+  const showKey = () => getIngest(token).then(setIngest, (err) => setYtMsg(err.message))
 
   useEffect(() => setLinks({ stream_url: live?.stream_url || '', replay_url: live?.replay_url || '' }), [live])
 
@@ -139,19 +158,44 @@ export default function LiveRoom() {
                 <button className="btn sm ghost" onClick={() => setStatus('scheduled')}>Auto (selon l'heure)</button>
               </div>
               {youtubeLinkEnabled ? (
-                <div className="stack" style={{ gap: '.4rem' }}>
-                  <p className="small muted" style={{ margin: 0 }}>
-                    Automatique : lancez le direct dans YouTube Studio (webcam ou OBS, « Non répertoriée »). La salle le trouve,
-                    démarre, puis se termine avec lui ; la vidéo devient le replay.
-                  </p>
-                  {!token && state !== 'ended' && (
-                    <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={connect}>Connecter YouTube</button>
+                <div className="stack" style={{ gap: '.5rem' }}>
+                  {state !== 'ended' && !token && (
+                    <>
+                      <p className="small muted" style={{ margin: 0 }}>Connectez votre chaîne YouTube une fois par séance pour ouvrir le direct d'ici.</p>
+                      <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={connect}>Connecter YouTube</button>
+                    </>
+                  )}
+                  {state !== 'ended' && token && !live.stream_url && (
+                    <button type="button" className="btn ok" style={{ alignSelf: 'flex-start' }} onClick={openLive} disabled={busy}>
+                      {busy ? 'Création du direct…' : '🔴 Ouvrir le direct'}
+                    </button>
+                  )}
+                  {state !== 'ended' && token && live.stream_url && !ingest && (
+                    <button type="button" className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={showKey}>Afficher la clé de diffusion</button>
+                  )}
+                  {ingest && state !== 'ended' && (
+                    <div className="alert ok stack" style={{ gap: '.35rem', margin: 0 }}>
+                      <b style={{ display: 'block' }}>Direct ouvert ✓ Lancez maintenant la caméra :</b>
+                      <span className="small">
+                        Ordinateur : <b>OBS Studio</b> (Paramètres › Stream › Service « Personnalisé »). Téléphone : appli gratuite{' '}
+                        <b>Larix Broadcaster</b> (Connexions › +). Collez ces deux valeurs <b>une seule fois</b>, elles restent valables
+                        pour tous les directs. Ensuite il suffit d'appuyer sur « Démarrer le streaming ».
+                      </span>
+                      <label className="small" style={{ margin: 0 }}>Serveur
+                        <input readOnly value={ingest.url} onFocus={(e) => e.target.select()} style={{ margin: 0 }} />
+                      </label>
+                      <label className="small" style={{ margin: 0 }}>Clé de stream (secrète, ne la partagez pas)
+                        <input readOnly value={ingest.key} onFocus={(e) => e.target.select()} style={{ margin: 0 }} />
+                      </label>
+                      <span className="small">L'image arrive chez les élèves 5 à 10 s après. Quand vous arrêtez le streaming, la salle se termine et la vidéo devient le replay.</span>
+                    </div>
                   )}
                   {ytMsg && state !== 'ended' && <p className="small" style={{ margin: 0 }}><b>{ytMsg}</b></p>}
+                  <p className="small muted" style={{ margin: 0 }}>Un direct lancé depuis YouTube Studio (webcam) est aussi trouvé automatiquement.</p>
                 </div>
               ) : (
                 <p className="small muted" style={{ margin: 0 }}>
-                  Collez le lien du direct ci-dessous. Pour qu'il soit trouvé automatiquement, ajoutez VITE_GOOGLE_CLIENT_ID (voir README).
+                  Collez le lien du direct ci-dessous. Pour ouvrir le direct d'ici, ajoutez VITE_GOOGLE_CLIENT_ID (voir README).
                 </p>
               )}
               <details open={!youtubeLinkEnabled}>

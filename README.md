@@ -62,9 +62,11 @@ Le plan gratuit de Supabase ne fait pas de sauvegarde. Le fichier `.github/workf
 Supabase > **Connect** > *Session pooler*, URI avec votre mot de passe.
 
 ### 5. Directs automatiques (facultatif, environ 10 min)
-Sans ce réglage, l'enseignant colle le lien YouTube dans la salle. Avec lui, il clique sur **Connecter YouTube** dans la salle et
-lance son direct dans YouTube Studio : la salle le trouve (même « Non répertorié »), démarre, puis se termine avec lui, et la vidéo
-devient le replay.
+Sans ce réglage, l'enseignant colle le lien YouTube dans la salle. Avec lui, il ouvre le direct **depuis la plateforme** :
+**Connecter YouTube**, puis **🔴 Ouvrir le direct**. La plateforme crée le direct YouTube « Non répertorié » et affiche une adresse et
+une clé de diffusion permanentes, à coller une seule fois dans OBS Studio (ordinateur) ou Larix Broadcaster (téléphone, gratuit).
+Ensuite : « Démarrer le streaming » → les élèves voient le cours ; « Arrêter » → la salle se termine et la vidéo devient le replay.
+Un direct lancé depuis YouTube Studio (webcam) est aussi trouvé automatiquement.
 1. console.cloud.google.com : créez un projet (gratuit, sans carte bancaire).
 2. **API et services > Bibliothèque** : activez **YouTube Data API v3**.
 3. **Écran de consentement OAuth** (*Google Auth Platform*) : type **Externe**, nom « Cap Bac », votre e-mail. Dans **Audience**,
@@ -74,13 +76,14 @@ devient le replay.
 5. Ajoutez-le dans `.env.local` et dans Vercel (*Environment Variables*) sous `VITE_GOOGLE_CLIENT_ID`, puis redéployez.
 
 Google affiche « Google n'a pas validé cette application » : cliquez sur **Continuer**, c'est normal pour une application en test.
-La connexion dure une heure ; l'app ne lit que la liste de vos directs (accès en lecture seule).
+La connexion dure une heure. L'app crée et lit vos directs ; elle ne publie ni ne supprime aucune autre vidéo.
 
 ## Utilisation par l'enseignant
 - **Gestion > Cours** : chapitre, titre, lien YouTube de la vidéo (mise en ligne en « Non répertoriée »), PDF.
 - **Gestion > Séries** : énoncé (texte et/ou PDF), étapes de correction, vidéo de correction.
-- **Gestion > Directs** : titre, date, heure. Dans la salle : **Connecter YouTube**, puis lancez le direct dans YouTube Studio ;
-  la salle démarre et se termine toute seule (sinon : lien manuel, *Démarrer*, *Terminer*). Marquez les questions « répondu ».
+- **Gestion > Directs** : titre, date, heure. Dans la salle : **Connecter YouTube**, **🔴 Ouvrir le direct**, puis « Démarrer le
+  streaming » dans OBS ou Larix ; la salle démarre et se termine toute seule (sinon : lien manuel, *Démarrer*, *Terminer*).
+  Marquez les questions « répondu ».
   Le replay est la vidéo du direct, YouTube l'enregistre automatiquement.
 
 ## Limites du gratuit, à connaître
