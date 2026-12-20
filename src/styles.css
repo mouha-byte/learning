@@ -26,15 +26,16 @@
 }
 * { box-sizing: border-box; }
 /* Fond lumineux et doux derrière le verre */
-body {
-  margin: 0; min-height: 100vh;
+body { margin: 0; min-height: 100vh; }
+/* Fond fixe sur sa propre couche : pas de redessin à chaque défilement */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1;
   background:
     radial-gradient(900px 600px at 8% -10%, rgba(120, 160, 255, .55), transparent 60%),
     radial-gradient(800px 600px at 100% 0%, rgba(190, 140, 255, .45), transparent 60%),
     radial-gradient(900px 700px at 50% 110%, rgba(100, 220, 210, .40), transparent 60%),
     radial-gradient(700px 500px at 0% 80%, rgba(255, 190, 150, .35), transparent 60%),
     var(--bg);
-  background-attachment: fixed;
 }
 a { color: var(--blue); text-decoration: none; }
 h1 { font-size: 1.7rem; margin: 0 0 .25rem; letter-spacing: -.025em; font-weight: 700; }
@@ -45,7 +46,7 @@ p { margin: 0 0 .75rem; }
 .small { font-size: .85rem; }
 
 /* Verre : panneau translucide et flou */
-.card, .topbar, .tabbar, .tabs button, .btn.ghost, .chat {
+.topbar, .tabbar {
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
 }
 
@@ -77,7 +78,7 @@ p { margin: 0 0 .75rem; }
     background: var(--card); border: 1px solid var(--glass-border); border-radius: 28px; box-shadow: var(--glass-shadow);
     padding: .3rem;
   }
-  .tabbar a { flex: 1; text-align: center; padding: .7rem 0; font-size: .74rem; font-weight: 500; color: var(--muted); border-radius: 22px; white-space: nowrap; }
+  .tabbar a { flex: auto; text-align: center; padding: .7rem .15rem; font-size: .68rem; font-weight: 500; color: var(--muted); border-radius: 22px; white-space: nowrap; }
   .tabbar a.active { color: var(--blue); background: var(--glass-strong); box-shadow: inset 0 1px 0 #fff; }
   h1 { font-size: 1.4rem; }
 }
@@ -217,3 +218,19 @@ th { color: var(--muted); font-weight: 600; font-size: .8rem; border-top: 0; }
 .pdf { width: 100%; height: min(78vh, 900px); border: 1px solid var(--glass-border); border-radius: var(--radius); background: #fff; box-shadow: var(--glass-shadow); }
 .pdf-empty { display: grid; place-items: center; height: 220px; color: var(--muted); background: var(--card); }
 @media (max-width: 760px) { .pdf { height: 70vh; } }
+
+/* Silhouettes de chargement */
+.skeleton { display: grid; gap: .9rem; }
+.sk { height: 92px; border-radius: var(--radius); background: linear-gradient(90deg, rgba(255,255,255,.45) 25%, rgba(255,255,255,.95) 50%, rgba(255,255,255,.45) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+.sk-title { height: 30px; width: 45%; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+/* Commandes de l'enseignant pendant le direct */
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.controls .end { grid-column: 1 / -1; background: linear-gradient(180deg, #f0495c, var(--red)); box-shadow: 0 6px 18px rgba(224, 40, 61, .25); }
+.btn.off { background: var(--amber-50); color: var(--amber); border-color: rgba(168, 90, 0, .25); box-shadow: none; }
+.yt { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; padding: .75rem 1rem; border-radius: 16px; background: var(--amber-50); color: var(--amber); }
+.yt > div { flex: 1; min-width: 200px; }
+.yt.ok { background: var(--green-50); color: var(--green); }
+.count { display: inline-block; min-width: 1.35rem; margin-left: .25rem; padding: 0 .35rem; border-radius: 999px; background: var(--red); color: #fff; font-size: .75rem; font-weight: 700; text-align: center; }

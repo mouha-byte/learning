@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { useCatalog } from '../lib/catalog'
 import { useData } from '../lib/useData'
 import { SUBJECTS } from '../lib/utils'
+import Loading from './Loading'
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
 const day = (d) => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis', day: 'numeric', month: 'long', year: 'numeric' })
@@ -27,8 +28,8 @@ export default function ProfileStats({ profile }) {
       api.listSeriesDone(), api.listMyMessages(), isAdmin ? api.listProfiles() : [], api.list('lives', 'starts_at'),
     ])
     return { done, messages, users, lives }
-  })
-  if (!cat || !data) return <p className="muted">Chargement des statistiques…</p>
+  }, [], 'profile-stats')
+  if (!cat || !data) return <Loading />
 
   const lessons = cat.lessons.filter((l) => cat.progress[l.id]?.completed)
   const series = cat.series.filter((s) => cat.done.has(s.id))

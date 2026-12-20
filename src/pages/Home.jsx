@@ -4,12 +4,13 @@ import { useAuth } from '../lib/auth'
 import { useCatalog } from '../lib/catalog'
 import { useData } from '../lib/useData'
 import { fmtDateTime, liveState, SECTIONS } from '../lib/utils'
+import Loading from '../components/Loading'
 
 export default function Home() {
   const { profile } = useAuth()
   const [cat] = useCatalog()
-  const [lives] = useData(() => api.list('lives', 'starts_at'))
-  if (!cat || !lives) return <p className="muted">Chargement…</p>
+  const [lives] = useData(() => api.list('lives', 'starts_at'), [], 'lives')
+  if (!cat || !lives) return <Loading />
 
   const completed = cat.lessons.filter((l) => cat.progress[l.id]?.completed).length
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)

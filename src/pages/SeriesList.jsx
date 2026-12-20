@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { useCatalog } from '../lib/catalog'
 import { SUBJECTS } from '../lib/utils'
 import { SubjectTabs } from './Courses'
+import Loading from '../components/Loading'
 
 export default function SeriesList() {
   const [cat] = useCatalog()
   const [subject, setSubject] = useState('all')
-  if (!cat) return <p className="muted">Chargement…</p>
+  if (!cat) return <Loading />
   const chapters = cat.chapters.filter((c) => (subject === 'all' || c.subject === subject) && cat.series.some((s) => s.chapter_id === c.id))
 
   return (

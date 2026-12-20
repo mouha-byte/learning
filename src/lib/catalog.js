@@ -12,5 +12,5 @@ export function useCatalog() {
       progress: Object.fromEntries(progress.map((p) => [p.lesson_id, p])),
       done: new Set(done.map((d) => d.series_id)),
     }
-  })
+  }, [], 'catalog')
 }

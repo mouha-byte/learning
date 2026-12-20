@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { clearCache } from './useData'
 
 const AuthCtx = createContext(null)
 export const useAuth = () => useContext(AuthCtx)
@@ -7,7 +8,12 @@ export const useAuth = () => useContext(AuthCtx)
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ loading: true, user: null, profile: null })
 
+  const lastUser = useRef(null)
+
   const load = useCallback(async (user) => {
+    // Autre compte ou déconnexion : on oublie les données de la personne précédente
+    if (lastUser.current !== (user?.id ?? null)) clearCache()
+    lastUser.current = user?.id ?? null
     const profile = user ? await api.getProfile(user.id).catch(() => null) : null
     setState({ loading: false, user, profile })
   }, [])

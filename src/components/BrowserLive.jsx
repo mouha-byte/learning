@@ -64,6 +64,8 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
   const [cam, setCam] = useState(true)
   const [record, setRecord] = useState(null) // { url, name } : copie locale de l'enregistrement
   const [upload, setUpload] = useState(null) // { progress, done, msg, error }
+  const [ytErr, setYtErr] = useState('')
+  const [ytOk, setYtOk] = useState(() => !!savedToken())
   const s = useRef({}) // stream, pc, recorder, finished (promesse du fichier)
 
   useEffect(() => {
@@ -89,10 +91,15 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
   }
 
   // La fenêtre Google doit s'ouvrir pendant le clic : on la demande avant toute attente
-  const askYouTube = () =>
-    youtubeLinkEnabled && !savedToken()
-      ? connectYouTube().catch((e) => (setErr(`YouTube : ${e.message}. Le cours sera proposé au téléchargement à la fin.`), null))
-      : Promise.resolve(savedToken())
+  const askYouTube = () => {
+    if (!youtubeLinkEnabled) return Promise.resolve(null)
+    if (savedToken()) return Promise.resolve(savedToken())
+    setYtErr('')
+    return connectYouTube().then(
+      (token) => (setYtOk(true), token),
+      (e) => (setYtOk(false), setYtErr(e.message), null)
+    )
+  }
 
   const start = async (force = false) => {
     if (force && !confirm(`Couper la diffusion de ${live.rtc_host_name} et diffuser à sa place ?`)) return
@@ -188,11 +195,14 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
           )}
         </div>
       ) : on ? (
-        <div className="row">
-          <span className="badge red">Vous êtes en direct</span>
-          <button type="button" className="btn sm ghost" onClick={() => toggle('audio', !mic, setMic)}>{mic ? 'Couper le micro' : 'Activer le micro'}</button>
-          <button type="button" className="btn sm ghost" onClick={() => toggle('video', !cam, setCam)}>{cam ? 'Couper la caméra' : 'Activer la caméra'}</button>
-          <button type="button" className="btn sm danger" onClick={stop}>Terminer le direct</button>
+        <div className="controls">
+          <button type="button" className={`btn ${mic ? 'ghost' : 'off'}`} aria-pressed={!mic} onClick={() => toggle('audio', !mic, setMic)}>
+            {mic ? 'Couper le micro' : 'Activer le micro'}
+          </button>
+          <button type="button" className={`btn ${cam ? 'ghost' : 'off'}`} aria-pressed={!cam} onClick={() => toggle('video', !cam, setCam)}>
+            {cam ? 'Couper la caméra' : 'Activer la caméra'}
+          </button>
+          <button type="button" className="btn end" onClick={stop}>Terminer le direct</button>
         </div>
       ) : live.status !== 'ended' ? (
         <div className="row">
@@ -210,6 +220,19 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
       ) : null}
 
       {err && <div className="alert" style={{ margin: 0 }}>{err}</div>}
+      {youtubeLinkEnabled && !upload && (ytErr || ytOk) && (
+        <div className={`yt ${ytOk ? 'ok' : ''}`}>
+          <div>
+            <b>{ytOk ? 'YouTube connecté' : 'Replay YouTube non connecté'}</b>
+            <div className="small">
+              {ytOk
+                ? 'Le cours sera envoyé sur votre chaîne à la fin du direct.'
+                : `Cause : ${ytErr}. Sans connexion, la vidéo sera proposée au téléchargement à la fin.`}
+            </div>
+          </div>
+          {!ytOk && <button type="button" className="btn sm" onClick={askYouTube}>Connecter YouTube</button>}
+        </div>
+      )}
       {!on && !record && !otherHost && live.status !== 'ended' && (
         <p className="small muted" style={{ margin: 0 }}>
           La caméra et le micro de cet appareil sont diffusés aux élèves dans la salle. Gardez cet onglet ouvert pendant tout le

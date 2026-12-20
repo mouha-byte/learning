@@ -36,6 +36,14 @@ export const supabaseApi = {
   async signIn({ email, password }) {
     ok(await sb.auth.signInWithPassword({ email, password }))
   },
+  // Le bouton Google n'apparaît que si le fournisseur est activé dans Supabase
+  async googleEnabled() {
+    const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY } })
+    return r.ok && !!(await r.json()).external?.google
+  },
+  async signInWithGoogle() {
+    ok(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } }))
+  },
   async signOut() {
     await sb.auth.signOut()
   },
@@ -111,18 +119,29 @@ export const supabaseApi = {
     ok(await sb.from('live_messages').update({ answered }).eq('id', id))
   },
   // Temps réel (chat + état du direct) sur un seul canal.
-  // Si le canal échoue (quota gratuit de 200 connexions dépassé…), on bascule en rafraîchissement toutes les 10 s.
+  // Tant qu'aucun évènement n'est arrivé (table non publiée, quota de 200 connexions dépassé, réseau qui bloque),
+  // on rafraîchit toutes les 5 s : une question envoyée arrive toujours.
   subscribeLive(live_id, { onMessage, onLive }) {
-    let poll = null
-    const startPolling = () => {
-      if (!poll) poll = setInterval(() => (onMessage(), onLive()), 10000)
-    }
+    const got = { msg: false, live: false }
+    const poll = setInterval(() => {
+      if (document.hidden) return
+      if (!got.msg) onMessage()
+      if (!got.live) onLive()
+    }, 5000)
     const channel = sb
       .channel(`live-${live_id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_messages', filter: `live_id=eq.${live_id}` }, onMessage)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'lives', filter: `id=eq.${live_id}` }, onLive)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_messages', filter: `live_id=eq.${live_id}` }, (e) => {
+        got.msg = true
+        onMessage(e)
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'lives', filter: `id=eq.${live_id}` }, () => {
+        got.live = true
+        onLive()
+      })
       .subscribe((status) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') startPolling()
+        // Canal (re)connecté ou perdu : on rattrape ce qui a pu être manqué
+        if (status !== 'SUBSCRIBED') got.msg = got.live = false
+        else onMessage()
       })
     return () => {
       clearInterval(poll)

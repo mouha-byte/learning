@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { downloadIcs, fmtDay, fmtTime, googleCalendarUrl, liveState } from '../lib/utils'
+import Loading from '../components/Loading'
 
 export function LiveBadge({ live }) {
   const st = liveState(live)
@@ -11,8 +12,8 @@ export function LiveBadge({ live }) {
 }
 
 export default function Lives() {
-  const [lives] = useData(() => api.list('lives', 'starts_at'))
-  if (!lives) return <p className="muted">Chargement…</p>
+  const [lives] = useData(() => api.list('lives', 'starts_at'), [], 'lives')
+  if (!lives) return <Loading />
   const upcoming = lives.filter((l) => liveState(l) !== 'ended')
   const past = lives.filter((l) => liveState(l) === 'ended').reverse()
 

@@ -110,6 +110,9 @@ export const demoApi = {
     persist()
     authCbs.forEach((cb) => cb({ id: u.id, email }))
   },
+  async googleEnabled() {
+    return false // pas de connexion Google sans Supabase
+  },
   async signOut() {
     setSession(null)
     persist()

@@ -21,7 +21,6 @@ export default function Profile() {
   return (
     <div className="stack">
       <h1>Mon profil</h1>
-      <ProfileStats profile={profile} />
       <div className="stack" style={{ maxWidth: 520 }}>
       <h2>Mes informations</h2>
       <form className="card" onSubmit={save}>
@@ -42,6 +41,8 @@ export default function Profile() {
         <Link to="/confidentialite" className="small">Confidentialité</Link>
       </div>
       </div>
+      <h2>Mes statistiques</h2>
+      <ProfileStats profile={profile} />
     </div>
   )
 }

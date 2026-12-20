@@ -35,7 +35,12 @@ export function connectYouTube() {
           sessionStorage.setItem(KEY, JSON.stringify({ token: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000 }))
           resolve(r.access_token)
         },
-        error_callback: (e) => reject(new Error(e.message || 'Connexion YouTube annulée')),
+        error_callback: (e) =>
+          reject(new Error(
+            e.type === 'popup_closed' ? 'la fenêtre Google a été fermée avant la fin'
+            : e.type === 'popup_failed_to_open' ? 'le navigateur a bloqué la fenêtre Google'
+            : e.message || 'connexion annulée'
+          )),
       })
       .requestAccessToken()
   })

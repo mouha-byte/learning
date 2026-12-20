@@ -3,12 +3,13 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useCatalog } from '../lib/catalog'
 import PdfView from '../components/PdfView'
+import Loading from '../components/Loading'
 
 export default function SeriesDetail() {
   const { id } = useParams()
   const [cat, reload] = useCatalog()
   const [showAnswers, setShowAnswers] = useState(false)
-  if (!cat) return <p className="muted">Chargement…</p>
+  if (!cat) return <Loading />
   const s = cat.series.find((x) => x.id === id)
   if (!s) return <p>Série introuvable. <Link to="/series">Retour</Link></p>
   const done = cat.done.has(id)

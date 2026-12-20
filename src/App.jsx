@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/auth'
 import { api } from './lib/api'
@@ -8,16 +9,18 @@ import Lesson from './pages/Lesson'
 import SeriesList from './pages/SeriesList'
 import SeriesDetail from './pages/SeriesDetail'
 import Lives from './pages/Lives'
-import LiveRoom from './pages/LiveRoom'
-import Profile from './pages/Profile'
-import Admin from './pages/Admin'
-import Manage from './pages/Manage'
 import Privacy from './pages/Privacy'
+import Loading from './components/Loading'
+
+const LiveRoom = lazy(() => import('./pages/LiveRoom'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Admin = lazy(() => import('./pages/Admin'))
+const Manage = lazy(() => import('./pages/Manage'))
 
 export default function App() {
   const { loading, user, profile, isActive, isAdmin } = useAuth()
   const loc = useLocation()
-  if (loading) return <div className="main muted">Chargement…</div>
+  if (loading) return <div className="main"><Loading /></div>
 
   const demo = api.mode === 'demo' && (
     <div className="demo-banner">
@@ -61,6 +64,7 @@ export default function App() {
         <nav className="nav">{nav}</nav>
       </header>
       <main className="main">
+        <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/cours" element={<Courses />} />
@@ -74,6 +78,7 @@ export default function App() {
           {isAdmin && <Route path="/admin" element={<Admin />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </main>
       <nav className="tabbar">{nav}</nav>
     </>

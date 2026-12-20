@@ -7,6 +7,7 @@ import { fmtDateTime, liveState } from '../lib/utils'
 import VideoPlayer from '../components/VideoPlayer'
 import { Broadcaster, RtcViewer, StreamVideo } from '../components/BrowserLive'
 import { LiveBadge } from './Lives'
+import Loading from '../components/Loading'
 
 // Salle de direct : l'enseignant diffuse depuis le site, les élèves regardent et écrivent (chat et questions).
 export default function LiveRoom() {
@@ -47,11 +48,12 @@ export default function LiveRoom() {
     box.current?.scrollTo(0, box.current.scrollHeight)
   }, [msgs.length, tab])
 
-  if (live === null) return <p className="muted">Chargement…</p>
+  if (live === null) return <Loading />
   if (!live) return <p>Direct introuvable. <Link to="/directs">Retour</Link></p>
 
   const state = liveState(live)
   const questions = msgs.filter((m) => m.is_question)
+  const pending = questions.filter((q) => !q.answered).length
   const shownMsgs = tab === 'chat' ? msgs : questions
 
   const send = async (e) => {
@@ -62,6 +64,7 @@ export default function LiveRoom() {
     setSendErr('')
     try {
       await api.sendMessage(id, body, isQ)
+      api.listMessages(id).then(setMsgs, () => {}) // l'auteur voit son message tout de suite
       setIsQ(false)
       if (!isStaff) (setCooldown(true), setTimeout(() => setCooldown(false), 5000))
     } catch (err) {
@@ -115,7 +118,7 @@ export default function LiveRoom() {
           <div className="tabs" style={{ padding: '.6rem .6rem 0', margin: 0 }}>
             <button className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>Chat</button>
             <button className={tab === 'q' ? 'on' : ''} onClick={() => setTab('q')}>
-              Questions ({questions.filter((q) => !q.answered).length})
+              Questions {pending > 0 && <span className="count">{pending}</span>}
             </button>
           </div>
           <div className="chat-msgs" ref={box}>

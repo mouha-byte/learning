@@ -3,14 +3,15 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/useData'
 import { ROLES, SECTIONS, STATUSES } from '../lib/utils'
+import Loading from '../components/Loading'
 
 const COLORS = { pending: 'amber', active: 'green', rejected: 'red', suspended: 'red' }
 
 export default function Admin() {
   const { profile: me } = useAuth()
-  const [users, reload] = useData(() => api.listProfiles())
+  const [users, reload] = useData(() => api.listProfiles(), [], 'profiles')
   const [filter, setFilter] = useState('pending')
-  if (!users) return <p className="muted">Chargement…</p>
+  if (!users) return <Loading />
 
   const set = (u, patch) => api.updateProfile(u.id, patch).then(reload)
   const shown = users.filter((u) => filter === 'all' || u.status === filter)

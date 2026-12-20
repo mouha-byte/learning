@@ -3,11 +3,12 @@ import { api } from '../lib/api'
 import { useCatalog } from '../lib/catalog'
 import { SUBJECTS } from '../lib/utils'
 import PdfView from '../components/PdfView'
+import Loading from '../components/Loading'
 
 export default function Lesson() {
   const { id } = useParams()
   const [cat, reload] = useCatalog()
-  if (!cat) return <p className="muted">Chargement…</p>
+  if (!cat) return <Loading />
   const lesson = cat.lessons.find((l) => l.id === id)
   if (!lesson) return <p>Leçon introuvable. <Link to="/cours">Retour aux cours</Link></p>
 

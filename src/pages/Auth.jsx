@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -10,9 +10,31 @@ function useForm(initial) {
   return [f, bind]
 }
 
+function GoogleButton() {
+  const [enabled, setEnabled] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    api.googleEnabled().then(setEnabled).catch(() => {})
+  }, [])
+  if (!enabled) return null
+  return (
+    <div className="stack" style={{ marginTop: '.75rem', textAlign: 'center' }}>
+      {err && <div className="alert">{err}</div>}
+      <button type="button" className="btn ghost block" onClick={() => api.signInWithGoogle().catch((e) => setErr(e.message))}>
+        Continuer avec Google
+      </button>
+      <p className="small muted">
+        En continuant avec Google, vous acceptez la <Link to="/confidentialite" target="_blank">politique de confidentialité</Link>.
+        Si vous avez moins de 18 ans, votre parent ou tuteur légal doit avoir donné son accord.
+      </p>
+    </div>
+  )
+}
+
 export function Login() {
   const [f, bind] = useForm({ email: '', password: '' })
-  const [err, setErr] = useState('')
+  // Au retour de Google, une erreur éventuelle est dans l'adresse
+  const [err, setErr] = useState(() => new URLSearchParams(location.search).get('error_description') || '')
   const [busy, setBusy] = useState(false)
 
   const submit = async (e) => {
@@ -38,6 +60,7 @@ export function Login() {
           <label>E-mail<input type="email" required autoComplete="email" {...bind('email')} /></label>
           <label>Mot de passe<input type="password" required autoComplete="current-password" {...bind('password')} /></label>
           <button className="btn block" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
+          <GoogleButton />
           <p className="small muted" style={{ marginTop: '1rem', textAlign: 'center' }}>
             Pas encore de compte ? <Link to="/inscription">S'inscrire</Link>
           </p>
@@ -115,6 +138,7 @@ export function Register() {
             </span>
           </label>
           <button className="btn block" disabled={busy}>{busy ? 'Envoi…' : 'Créer mon compte'}</button>
+          <GoogleButton />
           <p className="small muted" style={{ marginTop: '1rem', textAlign: 'center' }}>
             Déjà inscrit ? <Link to="/">Se connecter</Link>
           </p>

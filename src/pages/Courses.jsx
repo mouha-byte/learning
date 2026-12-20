@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCatalog } from '../lib/catalog'
 import { SUBJECTS } from '../lib/utils'
+import Loading from '../components/Loading'
 
 export function SubjectTabs({ value, onChange }) {
   return (
@@ -16,7 +17,7 @@ export function SubjectTabs({ value, onChange }) {
 export default function Courses() {
   const [cat] = useCatalog()
   const [subject, setSubject] = useState('all')
-  if (!cat) return <p className="muted">Chargement…</p>
+  if (!cat) return <Loading />
   const chapters = cat.chapters.filter((c) => subject === 'all' || c.subject === subject)
 
   return (
