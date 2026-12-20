@@ -95,6 +95,9 @@ export const supabaseApi = {
   },
 
   // ── Chat du direct
+  async listMyMessages() {
+    return ok(await sb.from('live_messages').select('is_question, created_at').eq('user_id', await uid()))
+  },
   async listMessages(live_id) {
     const rows = ok(
       await sb.from('live_messages').select('*').eq('live_id', live_id).order('created_at', { ascending: false }).limit(200)

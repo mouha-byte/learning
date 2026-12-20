@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ROLES, SECTIONS } from '../lib/utils'
+import ProfileStats from '../components/ProfileStats'
 
 export default function Profile() {
   const { profile, user, refresh } = useAuth()
@@ -18,8 +19,11 @@ export default function Profile() {
   }
 
   return (
-    <div className="stack" style={{ maxWidth: 520 }}>
+    <div className="stack">
       <h1>Mon profil</h1>
+      <ProfileStats profile={profile} />
+      <div className="stack" style={{ maxWidth: 520 }}>
+      <h2>Mes informations</h2>
       <form className="card" onSubmit={save}>
         {msg && <div className="alert ok">{msg}</div>}
         <p className="small muted">{user.email} · <span className="badge">{ROLES[profile.role]}</span></p>
@@ -36,6 +40,7 @@ export default function Profile() {
       <div className="row">
         <button className="btn ghost" onClick={api.signOut}>Se déconnecter</button>
         <Link to="/confidentialite" className="small">Confidentialité</Link>
+      </div>
       </div>
     </div>
   )

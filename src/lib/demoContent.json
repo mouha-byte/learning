@@ -1,0 +1,114 @@
+{
+  "chapters": [
+    {
+      "subject": "histoire",
+      "title": "Le monde après la Seconde Guerre mondiale",
+      "position": 1
+    },
+    {
+      "subject": "histoire",
+      "title": "La Tunisie de l’indépendance à nos jours",
+      "position": 2
+    },
+    {
+      "subject": "geographie",
+      "title": "La mondialisation et ses acteurs",
+      "position": 3
+    },
+    {
+      "subject": "geographie",
+      "title": "L’économie tunisienne",
+      "position": 4
+    },
+    {
+      "subject": "methodologie",
+      "title": "Rédiger l’essai",
+      "position": 5
+    }
+  ],
+  "lessons": [
+    {
+      "chapter": 0,
+      "title": "La guerre froide : origines et blocs",
+      "description": "Les deux blocs, la doctrine Truman et le plan Marshall.",
+      "position": 1,
+      "pdf_url": "/demo/cours-1.pdf"
+    },
+    {
+      "chapter": 0,
+      "title": "La décolonisation",
+      "description": "Causes, formes et étapes de la décolonisation.",
+      "position": 2,
+      "pdf_url": "/demo/cours-2.pdf"
+    },
+    {
+      "chapter": 1,
+      "title": "La construction de l’État national",
+      "description": "Les réformes de 1956 à 1970.",
+      "position": 3,
+      "pdf_url": "/demo/cours-3.pdf"
+    },
+    {
+      "chapter": 2,
+      "title": "Les firmes transnationales",
+      "description": "Rôle des FTN dans la mondialisation.",
+      "position": 4,
+      "pdf_url": "/demo/cours-4.pdf"
+    },
+    {
+      "chapter": 3,
+      "title": "Les secteurs de l’économie tunisienne",
+      "description": "Agriculture, industrie, services.",
+      "position": 5,
+      "pdf_url": "/demo/cours-5.pdf"
+    },
+    {
+      "chapter": 4,
+      "title": "Analyser le sujet et construire le plan",
+      "description": "Repérer les mots-clés, la problématique et le plan.",
+      "position": 6,
+      "pdf_url": "/demo/cours-6.pdf"
+    },
+    {
+      "chapter": 4,
+      "title": "Rédiger l’introduction",
+      "description": "Amorce, problématique, annonce du plan.",
+      "position": 7,
+      "pdf_url": "/demo/cours-7.pdf"
+    }
+  ],
+  "series": [
+    {
+      "chapter": 0,
+      "kind": "essai",
+      "title": "Essai : la bipolarisation du monde (1947-1962)",
+      "position": 1,
+      "statement_pdf_url": "/demo/serie-1-enonce.pdf",
+      "correction_pdf_url": "/demo/serie-1-corrige.pdf"
+    },
+    {
+      "chapter": 2,
+      "kind": "questions",
+      "title": "Questions : les acteurs de la mondialisation",
+      "position": 2,
+      "statement_pdf_url": "/demo/serie-2-enonce.pdf",
+      "correction_pdf_url": "/demo/serie-2-corrige.pdf"
+    },
+    {
+      "chapter": 1,
+      "kind": "questions",
+      "title": "Questions : les réformes de l’indépendance",
+      "position": 3,
+      "statement_pdf_url": "/demo/serie-3-enonce.pdf",
+      "correction_pdf_url": "/demo/serie-3-corrige.pdf"
+    },
+    {
+      "chapter": 3,
+      "kind": "essai",
+      "title": "Essai : les atouts de l’économie tunisienne",
+      "position": 4,
+      "statement_pdf_url": "/demo/serie-4-enonce.pdf",
+      "correction_pdf_url": "/demo/serie-4-corrige.pdf"
+    }
+  ]
+}

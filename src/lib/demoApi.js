@@ -1,5 +1,6 @@
+import content from './demoContent.json'
 // Mode démo : tout est stocké dans le navigateur (localStorage). Actif tant que les clés Supabase ne sont pas renseignées.
-const KEY = 'capbac-demo-v1'
+const KEY = 'capbac-demo-v2'
 const bus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('capbac-demo') : null
 const listeners = new Set()
 const id = () => crypto.randomUUID()
@@ -16,52 +17,10 @@ function seed() {
     id: id(), email, password: 'demo1234', full_name, role, status,
     section: role === 'student' ? 'eco' : null, lycee: 'Lycée Pilote de Tunis', created_at: now(),
   }))
-  const ch = (subject, title, position) => ({ id: id(), subject, title, position })
-  const chapters = [
-    ch('histoire', 'Le monde après la Seconde Guerre mondiale', 1),
-    ch('histoire', 'La Tunisie de l’indépendance à nos jours', 2),
-    ch('geographie', 'La mondialisation et ses acteurs', 3),
-    ch('geographie', 'L’économie tunisienne', 4),
-    ch('methodologie', 'Rédiger l’essai', 5),
-  ]
-  const lesson = (c, title, position, description) => ({
-    id: id(), chapter_id: chapters[c].id, title, description, video_url: '', pdf_url: '', position,
-  })
-  const lessons = [
-    lesson(0, 'La guerre froide : origines et blocs', 1, 'Les deux blocs, la doctrine Truman et le plan Marshall.'),
-    lesson(0, 'La décolonisation', 2, 'Causes, formes et étapes de la décolonisation.'),
-    lesson(1, 'La construction de l’État national', 1, 'Les réformes de 1956 à 1970.'),
-    lesson(2, 'Les firmes transnationales', 1, 'Rôle des FTN dans la mondialisation.'),
-    lesson(3, 'Les secteurs de l’économie tunisienne', 1, 'Agriculture, industrie, services.'),
-    lesson(4, 'Analyser le sujet et construire le plan', 1, 'Repérer les mots-clés, la problématique et le plan.'),
-    lesson(4, 'Rédiger l’introduction', 2, 'Amorce, problématique, annonce du plan.'),
-  ]
-  const series = [
-    {
-      id: id(), chapter_id: chapters[0].id, kind: 'essai', position: 1,
-      title: 'Essai : la bipolarisation du monde (1947-1962)',
-      statement: 'Montrez comment le monde s’est divisé en deux blocs entre 1947 et 1962.',
-      statement_pdf_url: '', correction_pdf_url: '', correction_video_url: '',
-      steps: [
-        { title: 'Analyser le sujet', body: 'Bornes : 1947 (doctrine Truman) – 1962 (crise de Cuba). Mot-clé : bipolarisation.' },
-        { title: 'Introduction', body: 'Amorce sur la fin de la guerre, problématique, annonce du plan en deux parties.' },
-        { title: 'Partie I : la formation des blocs', body: 'Doctrine Truman, plan Marshall, doctrine Jdanov, Kominform.' },
-        { title: 'Partie II : les crises', body: 'Blocus de Berlin, guerre de Corée, crise de Cuba.' },
-        { title: 'Conclusion', body: 'Bilan et ouverture sur la détente.' },
-      ],
-    },
-    {
-      id: id(), chapter_id: chapters[2].id, kind: 'questions', position: 1,
-      title: 'Questions : les acteurs de la mondialisation',
-      statement: '1) Définissez une FTN.\n2) Citez deux pôles de la Triade.\n3) Expliquez le rôle de l’OMC.',
-      statement_pdf_url: '', correction_pdf_url: '', correction_video_url: '',
-      steps: [
-        { title: 'Question 1', body: 'Entreprise qui a son siège dans un pays et des filiales dans plusieurs autres.' },
-        { title: 'Question 2', body: 'Amérique du Nord, Union européenne, Asie de l’Est.' },
-        { title: 'Question 3', body: 'L’OMC fixe les règles du commerce mondial et règle les différends.' },
-      ],
-    },
-  ]
+  const chapters = content.chapters.map((c) => ({ id: id(), ...c }))
+  const inChapter = ({ chapter, ...row }) => ({ id: id(), chapter_id: chapters[chapter].id, ...row })
+  const lessons = content.lessons.map((l) => ({ video_url: '', ...inChapter(l) }))
+  const series = content.series.map((x) => ({ statement: '', correction_video_url: '', steps: [], ...inChapter(x) }))
   const lives = [
     {
       id: id(), title: 'Méthodologie : réussir l’introduction', description: 'Questions-réponses en direct.',
@@ -76,7 +35,22 @@ function seed() {
       starts_at: inHours(-48), duration_min: 60, stream_url: '', replay_url: '', status: 'ended',
     },
   ]
-  return { users, chapters, lessons, series, lives, progress: [], series_done: [], live_messages: [] }
+  // Activité de test : les statistiques du profil ne sont pas vides
+  const [admin, teacher, student] = users
+  const daysAgo = (d) => inHours(-24 * d)
+  const progress = [[student, 4], [admin, 2]].flatMap(([u, n]) =>
+    lessons.slice(0, n).map((l, i) => ({ user_id: u.id, lesson_id: l.id, position_s: 0, completed: true, updated_at: daysAgo(i + 1) })))
+  const series_done = [[student, 2], [admin, 1]].flatMap(([u, n]) =>
+    series.slice(0, n).map((x, i) => ({ user_id: u.id, series_id: x.id, done_at: daysAgo(i + 2) })))
+  const live_messages = [
+    [student, 'Bonjour madame !', false],
+    [student, 'Quelle est la date de la conférence de Bandung ?', true],
+    [teacher, 'Bandung : avril 1955.', false],
+  ].map(([u, body, is_question]) => ({
+    id: id(), live_id: lives[2].id, user_id: u.id, author_name: u.full_name, author_role: u.role,
+    body, is_question, answered: is_question, created_at: daysAgo(2),
+  }))
+  return { users, chapters, lessons, series, lives, progress, series_done, live_messages }
 }
 
 const load = () => JSON.parse(localStorage.getItem(KEY) || 'null') || seed()
@@ -198,6 +172,9 @@ export const demoApi = {
     persist()
   },
 
+  async listMyMessages() {
+    return structuredClone(db.live_messages.filter((m) => m.user_id === session()))
+  },
   async listMessages(live_id) {
     return structuredClone(db.live_messages.filter((m) => m.live_id === live_id))
   },
