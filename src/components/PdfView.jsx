@@ -1,11 +1,16 @@
-// PDF affiché dans la page (ordinateur) avec un lien pour l'ouvrir en plein écran (téléphone)
+import { lazy, Suspense } from 'react'
+
+const PdfPages = lazy(() => import('./PdfPages')) // le lecteur n'est téléchargé que sur les pages avec un PDF
+
+// PDF lu directement dans l'application, avec un lien vers le fichier d'origine
 export default function PdfView({ url, label = 'Ouvrir le PDF' }) {
   if (!url) return <div className="pdf pdf-empty">PDF bientôt disponible</div>
-  const phone = matchMedia('(pointer: coarse) and (max-width: 760px)').matches
   return (
     <div className="stack" style={{ gap: '.6rem' }}>
-      {!phone && <iframe className="pdf" src={url} title={label} loading="lazy" />}
-      <a className={phone ? 'btn block' : 'btn ghost'} style={phone ? undefined : { alignSelf: 'flex-start' }} href={url} target="_blank" rel="noreferrer">{label}</a>
+      <Suspense fallback={<div className="pdf pdf-empty">Chargement du PDF…</div>}>
+        <PdfPages url={url} />
+      </Suspense>
+      <a className="btn ghost pdf-open" href={url} target="_blank" rel="noreferrer" aria-label={`${label} en plein écran`}>Voir le PDF en plein écran</a>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { openCamera } from '../lib/camera'
 import { publish, recorderType, watch } from '../lib/rtc'
 import { connectYouTube, preloadGoogle, savedToken, uploadReplay, youtubeLinkEnabled } from '../lib/youtube'
 
@@ -8,7 +9,15 @@ function StreamVideo({ stream, muted }) {
   useEffect(() => {
     if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream
   }, [stream])
-  return <video ref={ref} autoPlay playsInline muted={muted} />
+  // La salle prend la forme de l'image : verticale si l'enseignant filme avec son téléphone debout
+  const fit = (e) => {
+    const { videoWidth: w, videoHeight: h, parentElement: box } = e.target
+    if (!w || !h) return
+    box.style.aspectRatio = `${w} / ${h}`
+    box.style.setProperty('--ratio', w / h)
+    box.classList.toggle('portrait', h > w)
+  }
+  return <video ref={ref} autoPlay playsInline muted={muted} onLoadedMetadata={fit} onResize={fit} />
 }
 
 // Élève : direct de l'enseignant dans la salle. Se reconnecte tout seul si la connexion tombe.
@@ -110,10 +119,7 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
     setUpload(null)
     try {
       await yt
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 25 } },
-        audio: { echoCancellation: true, noiseSuppression: true },
-      })
+      const stream = await openCamera()
       s.current.stream = stream
       onLocalStream(stream)
       const { pc } = await publish(stream, live.id, force) // le serveur enregistre la session et le verrou
@@ -236,7 +242,7 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
       {!on && !record && !otherHost && live.status !== 'ended' && (
         <p className="small muted" style={{ margin: 0 }}>
           La caméra et le micro de cet appareil sont diffusés aux élèves dans la salle. Gardez cet onglet ouvert pendant tout le
-          cours. {youtubeLinkEnabled && 'Au démarrage, connectez votre chaîne YouTube : à la fin, le cours y est enregistré et devient le replay.'}
+          cours. Sur téléphone, choisissez le sens (debout ou couché) avant de démarrer et gardez-le. {youtubeLinkEnabled && 'Au démarrage, connectez votre chaîne YouTube : à la fin, le cours y est enregistré et devient le replay.'}
         </p>
       )}
       {upload && !upload.done && !upload.error && (

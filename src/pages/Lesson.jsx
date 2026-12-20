@@ -29,11 +29,11 @@ export default function Lesson() {
           </div>
           {lesson.description && <p className="muted">{lesson.description}</p>}
           <PdfView url={lesson.pdf_url} label="Ouvrir le cours en PDF" />
-          <div className="row">
+          <div className="lesson-actions">
             <button className={`btn ${done ? 'ghost' : 'ok'}`} onClick={toggleDone}>
-              {done ? 'Marquer non terminée' : 'Marquer comme terminée'}
+              {done ? 'Marquer non terminée' : '✓ Marquer comme terminée'}
             </button>
-            {next && <Link className="btn" to={`/cours/${next.id}`}>Leçon suivante</Link>}
+            {next && <Link className="btn" to={`/cours/${next.id}`}>Leçon suivante →</Link>}
           </div>
         </div>
         <aside className="card lesson-nav">

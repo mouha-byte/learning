@@ -224,9 +224,8 @@ th { color: var(--muted); font-weight: 600; font-size: .8rem; border-top: 0; }
   :root { --card: rgba(255, 255, 255, .95); }
 }
 /* PDF dans la page */
-.pdf { width: 100%; height: min(78vh, 900px); border: 1px solid var(--glass-border); border-radius: var(--radius); background: #fff; box-shadow: var(--glass-shadow); }
+.pdf { width: 100%; border: 1px solid var(--glass-border); border-radius: var(--radius); background: #fff; box-shadow: var(--glass-shadow); }
 .pdf-empty { display: grid; place-items: center; height: 220px; color: var(--muted); background: var(--card); }
-@media (max-width: 760px) { .pdf { height: 70vh; } }
 
 /* Silhouettes de chargement */
 .skeleton { display: grid; gap: .9rem; }
@@ -337,3 +336,15 @@ a.card:active { transform: scale(.99); }
 .modal-body h2 { margin: 0 0 .4rem; }
 .modal-actions { display: grid; gap: .6rem; }
 .btn.end { background: linear-gradient(180deg, #f0495c, var(--red)); box-shadow: 0 6px 18px rgba(224, 40, 61, .25); }
+
+.pdf-pages { display: grid; gap: .7rem; }
+.pdf-pages canvas { display: block; width: 100%; height: auto; background: #fff; border-radius: 12px; box-shadow: var(--glass-shadow); }
+/* Vidéo verticale (téléphone) : on garde sa forme, sans bandes noires sur les côtés */
+.video.portrait { width: 100%; max-width: calc(75vh * var(--ratio)); margin-inline: auto; }
+.video video { object-fit: contain; }
+
+/* Actions d'une leçon : même hauteur, même largeur, alignées */
+.lesson-actions { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: .7rem; }
+.lesson-actions .btn, .pdf-open { min-height: 50px; border-radius: 16px; }
+.pdf-open { display: flex; }
+@media (max-width: 600px) { .lesson-actions { grid-auto-flow: row; } }
