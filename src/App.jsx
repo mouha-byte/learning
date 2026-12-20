@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/auth'
 import { api } from './lib/api'
-import { Login, Register, Pending } from './pages/Auth'
+import { Login, Register, Pending, Complete } from './pages/Auth'
 import Home from './pages/Home'
 import Courses from './pages/Courses'
 import Lesson from './pages/Lesson'
@@ -11,6 +11,7 @@ import SeriesDetail from './pages/SeriesDetail'
 import Lives from './pages/Lives'
 import Privacy from './pages/Privacy'
 import Loading from './components/Loading'
+import TabBar from './components/TabBar'
 
 const LiveRoom = lazy(() => import('./pages/LiveRoom'))
 const Profile = lazy(() => import('./pages/Profile'))
@@ -40,6 +41,10 @@ export default function App() {
         </Routes>
       </>
     )
+  }
+  // Compte créé avec Google : la section et le lycée restent à demander
+  if (profile?.role === 'student' && !profile.section && ['pending', 'active'].includes(profile.status)) {
+    return <>{demo}<Complete profile={profile} /></>
   }
   if (!isActive) return <>{demo}<Pending profile={profile} /></>
 
@@ -80,7 +85,7 @@ export default function App() {
         </Routes>
         </Suspense>
       </main>
-      <nav className="tabbar">{nav}</nav>
+      <TabBar />
     </>
   )
 }

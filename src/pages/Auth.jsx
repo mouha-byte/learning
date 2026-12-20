@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { SECTIONS, STATUSES } from '../lib/utils'
+import Avatar, { googlePhoto } from '../components/Avatar'
 
 function useForm(initial) {
   const [f, setF] = useState(initial)
@@ -144,6 +145,57 @@ export function Register() {
           </p>
         </form>
       </div>
+    </div>
+  )
+}
+
+export function Complete({ profile }) {
+  const { refresh, user } = useAuth()
+  const [f, bind] = useForm({ full_name: profile.full_name || '', section: 'eco', lycee: profile.lycee || '', consent: false })
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setErr('')
+    try {
+      const { consent, ...data } = f
+      await api.updateProfile(profile.id, data)
+      await refresh()
+    } catch (e) {
+      setErr(e.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="main">
+      <form className="auth card" onSubmit={submit}>
+        <div className="identity">
+          <Avatar src={profile.avatar_url || googlePhoto(user)} name={f.full_name} size={76} />
+          <h1>Complétez votre inscription</h1>
+          <p className="muted small">Encore quelques informations avant la validation de votre compte.</p>
+        </div>
+        {err && <div className="alert">{err}</div>}
+        <label>Nom et prénom<input required {...bind('full_name')} /></label>
+        <label>
+          Section
+          <select {...bind('section')}>
+            {Object.entries(SECTIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        <label>Lycée<input required {...bind('lycee')} /></label>
+        <label className="check">
+          <input type="checkbox" required checked={f.consent} onChange={bind('consent').onChange} />
+          <span className="small">
+            J'accepte la <Link to="/confidentialite" target="_blank">politique de confidentialité</Link>. Si j'ai moins
+            de 18 ans, mon parent ou tuteur légal a donné son accord.
+          </span>
+        </label>
+        <button className="btn block" disabled={busy}>{busy ? 'Envoi…' : 'Terminer mon inscription'}</button>
+        <button type="button" className="btn ghost block" style={{ marginTop: '.5rem' }} onClick={api.signOut}>Se déconnecter</button>
+      </form>
     </div>
   )
 }

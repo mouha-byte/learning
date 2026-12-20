@@ -7,7 +7,7 @@ export default function Privacy() {
       <p className="small"><Link to="/">Retour à Cap Bac</Link></p>
       <h1>Politique de confidentialité</h1>
       <div className="card stack">
-        <p><b>Données collectées :</b> nom, e-mail, section, lycée, avancement dans les cours et séries, messages envoyés pendant les directs. Aucune donnée bancaire, aucun numéro de téléphone. Avec la connexion Google, seuls le nom, l'e-mail et la photo de profil sont transmis par Google.</p>
+        <p><b>Données collectées :</b> nom, e-mail, section, lycée, avancement dans les cours et séries, messages envoyés pendant les directs. Aucune donnée bancaire, aucun numéro de téléphone. Avec la connexion Google, seuls le nom, l'e-mail et la photo de profil sont transmis par Google. La photo de profil (Google ou importée) est facultative et visible par l'administrateur.</p>
         <p><b>Finalité :</b> donner accès aux cours, suivre la progression de l'élève et animer les cours en direct. Les données ne sont ni vendues ni utilisées pour de la publicité.</p>
         <p><b>Élèves mineurs :</b> l'inscription d'un élève de moins de 18 ans suppose l'accord de son parent ou tuteur légal, conformément à la loi organique n° 2004-63 du 27 juillet 2004 relative à la protection des données à caractère personnel.</p>
         <p><b>Accès :</b> seuls l'élève et l'administrateur voient le profil. Les enseignants voient uniquement le prénom et le nom dans le chat des directs.</p>

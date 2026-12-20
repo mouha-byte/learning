@@ -52,7 +52,7 @@ export default function ProfileStats({ profile }) {
 
   return (
     <div className="stack">
-      <div className="grid">
+      <div className="grid stats">
         <Stat label="Progression globale" value={`${overall} %`} percent={overall} />
         <Stat label="Leçons terminées" value={`${lessons.length} / ${cat.lessons.length}`} percent={pct(lessons.length, cat.lessons.length)} />
         <Stat label="Séries faites" value={`${series.length} / ${cat.series.length}`} percent={pct(series.length, cat.series.length)} />
@@ -87,7 +87,7 @@ export default function ProfileStats({ profile }) {
       {isAdmin && (
         <>
           <h2>La plateforme</h2>
-          <div className="grid">
+          <div className="grid stats">
             <Stat label="Élèves acceptés" value={data.users.filter((u) => u.role === 'student' && u.status === 'active').length} />
             <Stat label="Inscriptions en attente" value={data.users.filter((u) => u.status === 'pending').length} />
             <Stat label="Enseignants" value={data.users.filter((u) => u.role === 'teacher').length} />

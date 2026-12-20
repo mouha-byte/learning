@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/useData'
 import { ROLES, SECTIONS, STATUSES } from '../lib/utils'
+import Avatar from '../components/Avatar'
 import Loading from '../components/Loading'
 
 const COLORS = { pending: 'amber', active: 'green', rejected: 'red', suspended: 'red' }
@@ -32,7 +33,8 @@ export default function Admin() {
         <ul className="list">
           {shown.map((u) => (
             <li key={u.id} style={{ flexWrap: 'wrap' }}>
-              <div className="grow" style={{ minWidth: 200 }}>
+              <Avatar src={u.avatar_url} name={u.full_name} />
+              <div className="grow" style={{ minWidth: 180 }}>
                 <div style={{ fontWeight: 600 }}>{u.full_name || '—'} <span className={`badge ${COLORS[u.status]}`}>{STATUSES[u.status]}</span></div>
                 <div className="small muted">
                   {u.email} · {u.section ? SECTIONS[u.section] : '—'} · {u.lycee || '—'} · inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}
