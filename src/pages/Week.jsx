@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { useCatalog } from '../lib/catalog'
 import { useData } from '../lib/useData'
 import { fmtTime } from '../lib/utils'
+import PageHead from '../components/PageHead'
 import Loading from '../components/Loading'
 
 // Date locale au format AAAA-MM-JJ
@@ -52,8 +53,8 @@ export default function Week() {
   const today = key(new Date())
 
   return (
-    <div className="stack" style={{ maxWidth: 720 }}>
-      <h1>Ma semaine</h1>
+    <div className="stack appear" style={{ maxWidth: 720 }}>
+      <PageHead title="Ma semaine" subtitle="Directs et révisions, jour par jour" value={`${done}/${week.length}`} label="révisions faites" />
       <div className="row spread">
         <button className="btn sm ghost" onClick={() => setStart(addDays(start, -7))}>Précédente</button>
         <b className="small">{label(start, { day: 'numeric', month: 'short' })} – {label(days[6], { day: 'numeric', month: 'short' })}</b>

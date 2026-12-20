@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { downloadIcs, fmtDay, fmtTime, googleCalendarUrl, liveState } from '../lib/utils'
+import PageHead from '../components/PageHead'
 import Loading from '../components/Loading'
 
 export function LiveBadge({ live }) {
@@ -22,28 +23,30 @@ export default function Lives() {
   upcoming.forEach((l) => (days[fmtDay(l.starts_at)] ||= []).push(l))
 
   return (
-    <div className="stack">
-      <h1>Cours en direct</h1>
+    <div className="stack appear">
+      <PageHead title="Cours en direct" subtitle="Posez vos questions à l'enseignant" value={upcoming.length} label="à venir" />
       {!upcoming.length && <p className="muted">Aucun direct programmé.</p>}
       {Object.entries(days).map(([day, items]) => (
         <section key={day}>
           <h2 style={{ textTransform: 'capitalize' }}>{day}</h2>
           <div className="stack">
             {items.map((l) => (
-              <div key={l.id} className="card">
-                <div className="row spread">
-                  <div>
-                    <div className="row" style={{ gap: '.5rem' }}><b>{fmtTime(l.starts_at)}</b><LiveBadge live={l} /></div>
-                    <h3 style={{ marginTop: '.3rem' }}>{l.title}</h3>
-                    {l.description && <p className="small muted">{l.description}</p>}
+              <article key={l.id} className={`card event ${liveState(l) === 'live' ? 'now' : ''}`}>
+                <div className="time">
+                  <b>{fmtTime(l.starts_at)}</b>
+                  <span>{l.duration_min} min</span>
+                </div>
+                <div className="grow">
+                  <LiveBadge live={l} />
+                  <h3>{l.title}</h3>
+                  {l.description && <p className="small muted">{l.description}</p>}
+                  <div className="row actions">
+                    <Link className="btn sm" to={`/directs/${l.id}`}>{liveState(l) === 'live' ? 'Rejoindre' : 'Ouvrir la salle'}</Link>
+                    <a className="btn sm ghost" href={googleCalendarUrl(l)} target="_blank" rel="noreferrer">Google Agenda</a>
+                    <button className="btn sm ghost" onClick={() => downloadIcs(l)}>Rappel (.ics)</button>
                   </div>
                 </div>
-                <div className="row">
-                  <Link className="btn sm" to={`/directs/${l.id}`}>{liveState(l) === 'live' ? 'Rejoindre' : 'Ouvrir la salle'}</Link>
-                  <a className="btn sm ghost" href={googleCalendarUrl(l)} target="_blank" rel="noreferrer">Ajouter à Google Agenda</a>
-                  <button className="btn sm ghost" onClick={() => downloadIcs(l)}>Rappel (.ics)</button>
-                </div>
-              </div>
+              </article>
             ))}
           </div>
         </section>
@@ -53,14 +56,17 @@ export default function Lives() {
         <section>
           <h2>Directs passés et replays</h2>
           <div className="card">
-            <ul className="list">
+            <ul className="rows">
               {past.map((l) => (
                 <li key={l.id}>
-                  <div className="grow">
-                    <Link to={`/directs/${l.id}`} style={{ color: 'inherit', fontWeight: 600 }}>{l.title}</Link>
-                    <div className="small muted">{fmtDay(l.starts_at)}</div>
-                  </div>
-                  <LiveBadge live={l} />
+                  <Link to={`/directs/${l.id}`} className="item">
+                    <span className="num play" aria-hidden="true">▶</span>
+                    <span className="grow">
+                      <b>{l.title}</b>
+                      <span className="small muted">{fmtDay(l.starts_at)}</span>
+                    </span>
+                    <LiveBadge live={l} />
+                  </Link>
                 </li>
               ))}
             </ul>

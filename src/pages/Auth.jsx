@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { SECTIONS, STATUSES } from '../lib/utils'
+import LogoutButton from '../components/LogoutButton'
 import Logo from '../components/Logo'
 import Avatar, { googlePhoto } from '../components/Avatar'
 
@@ -195,7 +196,7 @@ export function Complete({ profile }) {
           </span>
         </label>
         <button className="btn block" disabled={busy}>{busy ? 'Envoi…' : 'Terminer mon inscription'}</button>
-        <button type="button" className="btn ghost block" style={{ marginTop: '.5rem' }} onClick={api.signOut}>Se déconnecter</button>
+        <div style={{ marginTop: '.5rem' }}><LogoutButton block /></div>
       </form>
     </div>
   )
@@ -217,7 +218,7 @@ export function Pending({ profile }) {
         <p>{text}</p>
         <div className="row">
           <button className="btn" onClick={refresh}>Actualiser</button>
-          <button className="btn ghost" onClick={api.signOut}>Se déconnecter</button>
+          <LogoutButton />
         </div>
       </div>
     </div>

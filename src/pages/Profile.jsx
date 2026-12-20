@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { toAvatar } from '../lib/photo'
 import { ROLES, SECTIONS } from '../lib/utils'
 import Avatar, { googlePhoto } from '../components/Avatar'
+import LogoutButton from '../components/LogoutButton'
 import ProfileStats from '../components/ProfileStats'
 
 export default function Profile() {
@@ -80,7 +81,7 @@ export default function Profile() {
           </form>
 
           <div className="row spread">
-            <button className="btn ghost" onClick={api.signOut}>Se déconnecter</button>
+            <LogoutButton />
             <Link to="/confidentialite" className="small">Confidentialité</Link>
           </div>
         </div>
