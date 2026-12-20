@@ -26,25 +26,25 @@ export function googleCalendarUrl(live) {
   const end = new Date(new Date(live.starts_at).getTime() + live.duration_min * 60000)
   const p = new URLSearchParams({
     action: 'TEMPLATE',
-    text: `Cap Bac – ${live.title}`,
+    text: `bacademy – ${live.title}`,
     dates: `${icsDate(live.starts_at)}/${icsDate(end)}`,
-    details: `Direct Cap Bac : ${location.origin}/directs/${live.id}`,
+    details: `Direct bacademy : ${location.origin}/directs/${live.id}`,
   })
   return `https://calendar.google.com/calendar/render?${p}`
 }
 export function downloadIcs(live) {
   const end = new Date(new Date(live.starts_at).getTime() + live.duration_min * 60000)
   const ics = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cap Bac//FR', 'BEGIN:VEVENT',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//bacademy//FR', 'BEGIN:VEVENT',
     `UID:${live.id}@capbac`, `DTSTAMP:${icsDate(new Date())}`,
     `DTSTART:${icsDate(live.starts_at)}`, `DTEND:${icsDate(end)}`,
-    `SUMMARY:Cap Bac – ${live.title}`, `URL:${location.origin}/directs/${live.id}`,
+    `SUMMARY:bacademy – ${live.title}`, `URL:${location.origin}/directs/${live.id}`,
     'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Le direct commence dans 15 min', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',
   ].join('\r\n')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
-  a.download = 'direct-cap-bac.ics'
+  a.download = 'direct-bacademy.ics'
   a.click()
 }
 

@@ -9,7 +9,7 @@ const inHours = (h) => new Date(Date.now() + h * 3600e3).toISOString()
 
 function seed() {
   const users = [
-    ['admin@capbac.tn', 'Admin Cap Bac', 'admin', 'active'],
+    ['admin@capbac.tn', 'Admin bacademy', 'admin', 'active'],
     ['prof@capbac.tn', 'Mme Ben Salah', 'teacher', 'active'],
     ['eleve@capbac.tn', 'Yassine Trabelsi', 'student', 'active'],
     ['attente@capbac.tn', 'Amira Gharbi', 'student', 'pending'],

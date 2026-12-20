@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { SECTIONS, STATUSES } from '../lib/utils'
+import Logo from '../components/Logo'
 import Avatar, { googlePhoto } from '../components/Avatar'
 
 function useForm(initial) {
@@ -53,7 +54,7 @@ export function Login() {
   return (
     <div className="main">
       <div className="auth">
-        <span className="logo">Cap <b>Bac</b></span>
+        <Logo full />
         <form className="card" onSubmit={submit}>
           <h1>Connexion</h1>
           <p className="muted">Cours, séries corrigées et directs d'Histoire-Géographie.</p>
@@ -114,7 +115,7 @@ export function Register() {
   return (
     <div className="main">
       <div className="auth">
-        <span className="logo">Cap <b>Bac</b></span>
+        <Logo full />
         <form className="card" onSubmit={submit}>
           <h1>Inscription</h1>
           <p className="muted small">Votre compte sera activé après validation par un administrateur.</p>

@@ -258,3 +258,17 @@ th { color: var(--muted); font-weight: 600; font-size: .8rem; border-top: 0; }
 .only-phone { display: none; }
 @media (max-width: 860px) { .profile { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .only-phone { display: flex; } }
+
+/* Logo bacademy */
+.logo { display: inline-flex; align-items: center; gap: .45rem; color: #0b1550; }
+.logo b { color: #0a4bd8; }
+.logo-mark { border-radius: 9px; }
+.logo-full { display: block; margin: 0 auto 1rem; width: 240px; height: auto; border-radius: 28px; box-shadow: var(--glass-shadow); }
+.top-profile { margin-left: auto; border-radius: 50%; line-height: 0; }
+.topbar .only-phone { display: none; }
+@media (max-width: 760px) { .topbar .only-phone { display: block; } }
+/* Planning de la semaine */
+.day.today { border: 2px solid var(--blue); }
+.day .list:empty { display: none; }
+.day input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; }
+.task.done a, .task.done span.grow { text-decoration: line-through; color: var(--muted); }

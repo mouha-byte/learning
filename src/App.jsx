@@ -12,9 +12,12 @@ import Lives from './pages/Lives'
 import Privacy from './pages/Privacy'
 import Loading from './components/Loading'
 import TabBar from './components/TabBar'
+import Logo from './components/Logo'
+import Avatar, { googlePhoto } from './components/Avatar'
 
 const LiveRoom = lazy(() => import('./pages/LiveRoom'))
 const Profile = lazy(() => import('./pages/Profile'))
+const Week = lazy(() => import('./pages/Week'))
 const Admin = lazy(() => import('./pages/Admin'))
 const Manage = lazy(() => import('./pages/Manage'))
 
@@ -54,6 +57,7 @@ export default function App() {
     ['/cours', 'Cours'],
     ['/series', 'Séries'],
     ['/directs', 'Directs'],
+    ['/semaine', 'Semaine'],
     ...(isAdmin ? [['/gestion', 'Gestion'], ['/admin', 'Inscriptions']] : []),
     ['/profil', 'Profil'],
   ]
@@ -65,8 +69,11 @@ export default function App() {
     <>
       {demo}
       <header className="topbar">
-        <NavLink to="/" className="logo">Cap <b>Bac</b></NavLink>
+        <NavLink to="/" className="logo"><Logo /></NavLink>
         <nav className="nav">{nav}</nav>
+        <NavLink to="/profil" className="top-profile only-phone" aria-label="Mon profil">
+          <Avatar src={profile.avatar_url || googlePhoto(user)} name={profile.full_name} size={36} />
+        </NavLink>
       </header>
       <main className="main">
         <Suspense fallback={<Loading />}>
@@ -78,6 +85,7 @@ export default function App() {
           <Route path="/series/:id" element={<SeriesDetail />} />
           <Route path="/directs" element={<Lives />} />
           <Route path="/directs/:id" element={<LiveRoom />} />
+          <Route path="/semaine" element={<Week />} />
           <Route path="/profil" element={<Profile />} />
           {isAdmin && <Route path="/gestion" element={<Manage />} />}
           {isAdmin && <Route path="/admin" element={<Admin />} />}

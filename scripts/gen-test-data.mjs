@@ -60,7 +60,7 @@ function pdf(title, paragraphs) {
   const esc = (t) => t.replace(/’/g, '\x92').replace(/[\\()]/g, '\\$&')
   const line = (t, y, size) => `BT /F1 ${size} Tf 50 ${y} Td (${esc(t.trim())}) Tj ET\n`
   let y = 790
-  let body = line('Cap Bac - document de test', y, 10)
+  let body = line('bacademy - document de test', y, 10)
   y -= 35
   for (const t of wrap(title)) body += line(t, y, 17), (y -= 24)
   for (const p of paragraphs) {

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 export default function Privacy() {
   return (
     <div className="main" style={{ maxWidth: 720 }}>
-      <p className="small"><Link to="/">Retour à Cap Bac</Link></p>
+      <p className="small"><Link to="/">Retour à bacademy</Link></p>
       <h1>Politique de confidentialité</h1>
       <div className="card stack">
         <p><b>Données collectées :</b> nom, e-mail, section, lycée, avancement dans les cours et séries, messages envoyés pendant les directs. Aucune donnée bancaire, aucun numéro de téléphone. Avec la connexion Google, seuls le nom, l'e-mail et la photo de profil sont transmis par Google. La photo de profil (Google ou importée) est facultative et visible par l'administrateur.</p>
