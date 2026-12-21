@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
-import { fmtDateTime, SUBJECTS, toLocalInput, youtubeId } from '../lib/utils'
+import { fmtDateTime, SUBJECTS, toLocalInput } from '../lib/utils'
 
 // Formulaires de chaque type de contenu : [clé, libellé, type, options]
 const FORMS = {
@@ -48,7 +48,6 @@ const FORMS = {
       ['description', 'Description', 'textarea'],
       ['starts_at', 'Date et heure', 'datetime'],
       ['duration_min', 'Durée (min)', 'number'],
-      ['replay_url', 'Lien YouTube du replay (rempli automatiquement à la fin du direct)', 'video'],
     ],
   },
 }
@@ -71,15 +70,6 @@ function Field({ field, value, onChange, chapters }) {
   if (type === 'number') return <label>{label}<input type="number" value={value} onChange={(e) => onChange(+e.target.value)} /></label>
   if (type === 'datetime')
     return <label>{label}<input type="datetime-local" required value={toLocalInput(value)} onChange={(e) => onChange(new Date(e.target.value).toISOString())} /></label>
-  if (type === 'video')
-    return (
-      <label>{label}
-        <input type="url" placeholder="https://youtu.be/…" value={value} onChange={(e) => onChange(e.target.value)} />
-        <span className="small muted" style={{ fontWeight: 400 }}>
-          {value && !youtubeId(value) ? 'Lien YouTube non reconnu.' : ''}
-        </span>
-      </label>
-    )
   if (type === 'pdf')
     return (
       <label>{label}

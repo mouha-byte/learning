@@ -20,7 +20,7 @@ export const toLocalInput = (d) => {
   return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
-// Rappel : lien Google Agenda + fichier .ics (aucun service payant nécessaire)
+// Rappel : lien Google Agenda (aucun service payant nécessaire)
 const icsDate = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 export function googleCalendarUrl(live) {
   const end = new Date(new Date(live.starts_at).getTime() + live.duration_min * 60000)
@@ -32,22 +32,6 @@ export function googleCalendarUrl(live) {
   })
   return `https://calendar.google.com/calendar/render?${p}`
 }
-export function downloadIcs(live) {
-  const end = new Date(new Date(live.starts_at).getTime() + live.duration_min * 60000)
-  const ics = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//bacademy//FR', 'BEGIN:VEVENT',
-    `UID:${live.id}@capbac`, `DTSTAMP:${icsDate(new Date())}`,
-    `DTSTART:${icsDate(live.starts_at)}`, `DTEND:${icsDate(end)}`,
-    `SUMMARY:bacademy – ${live.title}`, `URL:${location.origin}/directs/${live.id}`,
-    'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Le direct commence dans 15 min', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR',
-  ].join('\r\n')
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
-  a.download = 'direct-bacademy.ics'
-  a.click()
-}
-
 // Statut effectif d'un direct (le prof peut le forcer, sinon on le déduit de l'heure)
 export function liveState(live) {
   if (live.status === 'ended') return 'ended'

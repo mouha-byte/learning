@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
-import { downloadIcs, fmtDay, fmtTime, googleCalendarUrl, liveState } from '../lib/utils'
+import { fmtDay, fmtTime, googleCalendarUrl, liveState } from '../lib/utils'
 import PageHead from '../components/PageHead'
 import Loading from '../components/Loading'
 
@@ -43,7 +43,6 @@ export default function Lives() {
                   <div className="row actions">
                     <Link className="btn sm" to={`/directs/${l.id}`}>{liveState(l) === 'live' ? 'Rejoindre' : 'Ouvrir la salle'}</Link>
                     <a className="btn sm ghost" href={googleCalendarUrl(l)} target="_blank" rel="noreferrer">Google Agenda</a>
-                    <button className="btn sm ghost" onClick={() => downloadIcs(l)}>Rappel (.ics)</button>
                   </div>
                 </div>
               </article>

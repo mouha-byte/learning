@@ -75,6 +75,9 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
   const [upload, setUpload] = useState(null) // { progress, done, msg, error }
   const [ytErr, setYtErr] = useState('')
   const [ytOk, setYtOk] = useState(() => !!savedToken())
+  const [ytBusy, setYtBusy] = useState(false)
+  const [ytHint, setYtHint] = useState('')
+  const endDialog = useRef(null)
   const s = useRef({}) // stream, pc, recorder, finished (promesse du fichier)
 
   useEffect(() => {
@@ -104,9 +107,19 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
     if (!youtubeLinkEnabled) return Promise.resolve(null)
     if (savedToken()) return Promise.resolve(savedToken())
     setYtErr('')
+    setYtBusy(true)
     return connectYouTube().then(
-      (token) => (setYtOk(true), token),
-      (e) => (setYtOk(false), setYtErr(e.message), null)
+      (token) => (setYtBusy(false), setYtOk(true), setYtHint(''), token),
+      (e) => {
+        setYtBusy(false)
+        setYtOk(false)
+        setYtErr(e.message)
+        setYtHint(
+          e.type === 'popup_failed_to_open' ? 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'
+          : 'Si Google affichait « accès bloqué » ou « application non validée » : ajoutez ce compte Google dans Google Cloud, Google Auth Platform > Audience > Utilisateurs test. Vérifiez aussi que « YouTube Data API v3 » est activée.'
+        )
+        return null
+      }
     )
   }
 
@@ -150,8 +163,9 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
     setBusy(false)
   }
 
+  // La confirmation est une fenêtre de la page (pas confirm()) : le clic sur « Oui » peut ouvrir la fenêtre Google, même sur téléphone
   const stop = async () => {
-    if (!confirm('Terminer le direct pour tous les élèves ?')) return
+    endDialog.current?.close()
     const yt = askYouTube() // la connexion YouTube dure 1 h : on la renouvelle si besoin, pendant le clic
     const finished = s.current.finished
     stopAll()
@@ -208,7 +222,7 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
           <button type="button" className={`btn ${cam ? 'ghost' : 'off'}`} aria-pressed={!cam} onClick={() => toggle('video', !cam, setCam)}>
             {cam ? 'Couper la caméra' : 'Activer la caméra'}
           </button>
-          <button type="button" className="btn end" onClick={stop}>Terminer le direct</button>
+          <button type="button" className="btn end" onClick={() => endDialog.current.showModal()}>Terminer le direct</button>
         </div>
       ) : live.status !== 'ended' ? (
         <div className="row">
@@ -226,17 +240,30 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
       ) : null}
 
       {err && <div className="alert" style={{ margin: 0 }}>{err}</div>}
-      {youtubeLinkEnabled && !upload && (ytErr || ytOk) && (
-        <div className={`yt ${ytOk ? 'ok' : ''}`}>
+      <dialog ref={endDialog} className="modal" onClick={(e) => e.target === endDialog.current && endDialog.current.close()}>
+        <div className="modal-body">
+          <h2>Terminer le direct ?</h2>
+          <p className="muted">Le cours se termine pour tous les élèves{youtubeLinkEnabled ? ' et le replay est envoyé sur YouTube' : ''}.</p>
+          <div className="modal-actions">
+            <button type="button" className="btn ghost" autoFocus onClick={() => endDialog.current.close()}>Continuer le direct</button>
+            <button type="button" className="btn end" onClick={stop}>Oui, terminer</button>
+          </div>
+        </div>
+      </dialog>
+      {youtubeLinkEnabled && !upload && live.status !== 'ended' && (
+        <div className={`yt ${ytOk && savedToken() ? 'ok' : ''}`}>
           <div>
-            <b>{ytOk ? 'YouTube connecté' : 'Replay YouTube non connecté'}</b>
+            <b>{ytBusy ? 'Connexion à YouTube…' : ytOk && savedToken() ? 'YouTube connecté' : 'YouTube non connecté'}</b>
             <div className="small">
-              {ytOk
-                ? 'Le cours sera envoyé sur votre chaîne à la fin du direct.'
-                : `Cause : ${ytErr}. Sans connexion, la vidéo sera proposée au téléchargement à la fin.`}
+              {ytBusy ? 'Terminez dans la fenêtre Google qui vient de s’ouvrir.'
+                : ytOk && savedToken() ? 'Le cours sera envoyé sur votre chaîne à la fin du direct.'
+                : ytErr ? `Cause : ${ytErr}. ${ytHint}`
+                : 'Connectez votre chaîne pour que le cours devienne le replay ; sinon il sera proposé au téléchargement.'}
             </div>
           </div>
-          {!ytOk && <button type="button" className="btn sm" onClick={askYouTube}>Connecter YouTube</button>}
+          {!(ytOk && savedToken()) && (
+            <button type="button" className="btn sm" disabled={ytBusy} onClick={askYouTube}>{ytBusy ? 'En cours…' : 'Connecter YouTube'}</button>
+          )}
         </div>
       )}
       {!on && !record && !otherHost && live.status !== 'ended' && (
