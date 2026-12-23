@@ -6,7 +6,6 @@ import { toAvatar } from '../lib/photo'
 import { ROLES, SECTIONS } from '../lib/utils'
 import Avatar, { googlePhoto } from '../components/Avatar'
 import LogoutButton from '../components/LogoutButton'
-import ProfileStats from '../components/ProfileStats'
 
 export default function Profile() {
   const { profile, user, refresh, isAdmin } = useAuth()
@@ -86,10 +85,6 @@ export default function Profile() {
           </div>
         </div>
 
-        <div>
-          <h2>Mes statistiques</h2>
-          <ProfileStats profile={profile} />
-        </div>
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ import { useCatalog } from '../lib/catalog'
 import { useData } from '../lib/useData'
 import { fmtDateTime, liveState, SECTIONS, SUBJECTS } from '../lib/utils'
 import Loading from '../components/Loading'
+import ProfileStats from '../components/ProfileStats'
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
 const until = (date) => {
@@ -61,16 +62,6 @@ export default function Home() {
       )}
 
       <div className="tiles">
-        <Link to="/cours" className="card tile s-histoire">
-          <b>{completed}<small>/{cat.lessons.length}</small></b>
-          <span>Leçons terminées</span>
-          <div className="bar"><i style={{ width: `${pct(completed, cat.lessons.length)}%` }} /></div>
-        </Link>
-        <Link to="/series" className="card tile s-geographie">
-          <b>{cat.done.size}<small>/{cat.series.length}</small></b>
-          <span>Séries faites</span>
-          <div className="bar"><i style={{ width: `${pct(cat.done.size, cat.series.length)}%` }} /></div>
-        </Link>
         <Link to="/semaine" className="card tile s-methodologie">
           <b>Ma semaine</b>
           <span>Planifiez vos révisions</span>
@@ -80,6 +71,9 @@ export default function Home() {
           <span>Revoyez les directs passés</span>
         </Link>
       </div>
+
+      <h2>Mes statistiques</h2>
+      <ProfileStats profile={profile} />
     </div>
   )
 }

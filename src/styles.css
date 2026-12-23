@@ -273,7 +273,7 @@ a.card:hover { border-color: #cdd5e6; transform: translateY(-1px); }
 
 /* ── Profil */
 .avatar { flex: none; width: var(--size, 40px); height: var(--size, 40px); border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--blue-50); color: var(--blue); font-weight: 700; font-size: calc(var(--size, 40px) * .36); }
-.profile { display: grid; gap: 1.5rem; grid-template-columns: 340px 1fr; align-items: start; }
+.profile { display: grid; gap: 1.5rem; max-width: 560px; margin-inline: auto; }
 .profile > * { min-width: 0; }
 .profile h2 { margin-top: 0; }
 .identity { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .5rem; }
@@ -282,7 +282,6 @@ a.card:hover { border-color: #cdd5e6; transform: translateY(-1px); }
 .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-btn:focus-within { outline: 2px solid var(--blue); }
 .stats { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-@media (max-width: 860px) { .profile { grid-template-columns: 1fr; } }
 
 /* ── Fenêtre de confirmation */
 .modal { border: 0; padding: 0; border-radius: 20px; width: min(360px, calc(100vw - 2rem)); box-shadow: 0 24px 70px rgba(10, 20, 60, .3); color: var(--ink); }

@@ -34,7 +34,6 @@ export default function ProfileStats({ profile }) {
   const lessons = cat.lessons.filter((l) => cat.progress[l.id]?.completed)
   const series = cat.series.filter((s) => cat.done.has(s.id))
   const total = cat.lessons.length + cat.series.length
-  const overall = pct(lessons.length + series.length, total)
   const questions = data.messages.filter((m) => m.is_question).length
 
   const subjects = Object.entries(SUBJECTS).map(([key, label]) => {
@@ -53,7 +52,6 @@ export default function ProfileStats({ profile }) {
   return (
     <div className="stack">
       <div className="grid stats">
-        <Stat label="Progression globale" value={`${overall} %`} percent={overall} />
         <Stat label="Leçons terminées" value={`${lessons.length} / ${cat.lessons.length}`} percent={pct(lessons.length, cat.lessons.length)} />
         <Stat label="Séries faites" value={`${series.length} / ${cat.series.length}`} percent={pct(series.length, cat.series.length)} />
         <Stat label="Messages en direct" value={data.messages.length} note={`dont ${questions} question${questions > 1 ? 's' : ''}`} />
