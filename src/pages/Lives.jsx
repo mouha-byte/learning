@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { useData } from '../lib/useData'
+import NewLive from '../components/NewLive'
 import { fmtDay, fmtTime, googleCalendarUrl, liveState } from '../lib/utils'
 import PageHead from '../components/PageHead'
 import Loading from '../components/Loading'
@@ -13,7 +15,8 @@ export function LiveBadge({ live }) {
 }
 
 export default function Lives() {
-  const [lives] = useData(() => api.list('lives', 'starts_at'), [], 'lives')
+  const { isAdmin } = useAuth()
+  const [lives, reload] = useData(() => api.list('lives', 'starts_at'), [], 'lives')
   if (!lives) return <Loading />
   const upcoming = lives.filter((l) => liveState(l) !== 'ended')
   const past = lives.filter((l) => liveState(l) === 'ended').reverse()
@@ -25,6 +28,7 @@ export default function Lives() {
   return (
     <div className="stack appear">
       <PageHead title="Cours en direct" subtitle="Posez vos questions à l'enseignant" value={upcoming.length} label="à venir" />
+      {isAdmin && <NewLive onCreated={reload} />}
       {!upcoming.length && <p className="muted">Aucun direct programmé.</p>}
       {Object.entries(days).map(([day, items]) => (
         <section key={day}>

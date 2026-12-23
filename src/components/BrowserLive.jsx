@@ -67,7 +67,7 @@ export function RtcViewer({ sessionId, since }) {
 // Enseignant : diffuse sa caméra et son micro depuis le site, enregistre le cours, puis envoie
 // l'enregistrement sur sa chaîne YouTube à la fin (replay automatique dans la salle).
 // Une seule personne diffuse : les autres enseignants voient qui diffuse (un admin peut reprendre la main).
-export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
+export function Broadcaster({ live, me, isAdmin, autoStart, onSave, onLocalStream }) {
   const [on, setOn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -128,9 +128,10 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
     )
   }
 
-  const start = async (force = false) => {
+  const start = async (force = false, auto = false) => {
     if (force && !confirm(`Couper la diffusion de ${live.rtc_host_name} et diffuser à sa place ?`)) return
-    const yt = publishYt ? askYouTube() : Promise.resolve(null)
+    // Démarrage automatique : pas de clic, donc pas de fenêtre Google ; on la demandera à la fin du direct
+    const yt = publishYt && !auto ? askYouTube() : Promise.resolve(null)
     setBusy(true)
     setErr('')
     setRecord(null)
@@ -211,6 +212,13 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
     const token = await askYouTube()
     if (token) await sendReplay(token, replayBlob)
   }
+
+  const autoDone = useRef(false)
+  useEffect(() => {
+    if (!autoStart || autoDone.current) return
+    autoDone.current = true
+    start(false, true)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (kind, value, set) => {
     s.current.stream?.getTracks().filter((t) => t.kind === kind).forEach((t) => (t.enabled = value))

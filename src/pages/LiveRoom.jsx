@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/useData'
@@ -13,6 +13,13 @@ import Loading from '../components/Loading'
 // Salle de direct : l'enseignant diffuse depuis le site, les élèves regardent et écrivent (chat et questions).
 export default function LiveRoom() {
   const { id } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [autoStart] = useState(() => !!location.state?.start) // « Démarrer maintenant » depuis la page Directs
+  useEffect(() => {
+    // Une seule fois : recharger la page ne doit pas relancer la caméra
+    if (location.state?.start) navigate(location.pathname, { replace: true, state: null })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const { isStaff, isAdmin, user } = useAuth()
   const [live, reloadLive] = useData(() => api.get('lives', id), [id])
   const [localSince, setLocalSince] = useState(null) // début de la diffusion depuis ce navigateur
@@ -112,6 +119,7 @@ export default function LiveRoom() {
                 live={live}
                 me={user?.id}
                 isAdmin={isAdmin}
+                autoStart={autoStart}
                 onLocalStream={(stream) => (setLocalStream(stream), setLocalSince(stream ? Date.now() : null))}
                 onSave={(patch) => (Object.keys(patch).length ? api.save('lives', { id, ...patch }) : Promise.resolve()).then(reloadLive)}
               />
