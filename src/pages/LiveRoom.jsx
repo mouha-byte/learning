@@ -6,6 +6,7 @@ import { useData } from '../lib/useData'
 import { fmtDateTime, liveState } from '../lib/utils'
 import VideoPlayer from '../components/VideoPlayer'
 import { Broadcaster, RtcViewer, StreamVideo } from '../components/BrowserLive'
+import Clock from '../components/Clock'
 import { LiveBadge } from './Lives'
 import Loading from '../components/Loading'
 
@@ -14,6 +15,7 @@ export default function LiveRoom() {
   const { id } = useParams()
   const { isStaff, isAdmin, user } = useAuth()
   const [live, reloadLive] = useData(() => api.get('lives', id), [id])
+  const [localSince, setLocalSince] = useState(null) // début de la diffusion depuis ce navigateur
   const [localStream, setLocalStream] = useState(null) // aperçu de l'enseignant qui diffuse depuis ce navigateur
   const [msgs, setMsgs] = useState([])
   const [text, setText] = useState('')
@@ -79,9 +81,12 @@ export default function LiveRoom() {
       <div className="live-layout">
         <div className="stack">
           {localStream ? (
-            <div className="video"><StreamVideo stream={localStream} muted /></div>
+            <div className="video">
+              <StreamVideo stream={localStream} muted />
+              <span className="live-clock"><i />{<Clock since={live.live_started_at || localSince || Date.now()} />}</span>
+            </div>
           ) : live.rtc_session && state !== 'ended' ? (
-            <RtcViewer key={live.rtc_session} sessionId={live.rtc_session} />
+            <RtcViewer key={live.rtc_session} sessionId={live.rtc_session} since={live.live_started_at} />
           ) : state === 'ended' ? (
             live.replay_url ? (
               <VideoPlayer key={live.replay_url} url={live.replay_url} />
@@ -107,7 +112,7 @@ export default function LiveRoom() {
                 live={live}
                 me={user?.id}
                 isAdmin={isAdmin}
-                onLocalStream={setLocalStream}
+                onLocalStream={(stream) => (setLocalStream(stream), setLocalSince(stream ? Date.now() : null))}
                 onSave={(patch) => (Object.keys(patch).length ? api.save('lives', { id, ...patch }) : Promise.resolve()).then(reloadLive)}
               />
             </div>

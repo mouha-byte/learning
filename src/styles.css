@@ -298,3 +298,22 @@ a.card:hover { border-color: #cdd5e6; transform: translateY(-1px); }
   .appear > :nth-child(4) { animation-delay: .12s; }
 }
 @keyframes appear { from { transform: translateY(6px); } }
+
+/* Compteur de durée du direct */
+.clock { font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: .02em; }
+.clock-row { display: flex; align-items: baseline; gap: .6rem; }
+.clock-row .clock { font-size: 1.8rem; color: var(--navy); }
+.live-clock { position: absolute; top: .75rem; left: .75rem; z-index: 1; display: inline-flex; align-items: center; gap: .45rem; padding: .25rem .7rem; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; font-size: .85rem; }
+.live-clock i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; animation: pulse 1.4s infinite; }
+.switch { align-items: flex-start; cursor: pointer; }
+.switch input { width: 20px; height: 20px; accent-color: var(--blue); flex: none; margin-top: .15rem; }
+.modal .switch { text-align: left; margin: 0 0 1rem; justify-content: center; font-weight: 600; }
+
+.order { display: flex; flex-direction: column; gap: 2px; }
+.order button { width: 2.2rem; height: 1.6rem; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: inherit; font-size: .65rem; cursor: pointer; }
+.order button:disabled { opacity: .3; cursor: default; }
+@media (max-width: 600px) {
+  .manage li { flex-wrap: wrap; }
+  .manage .grow { flex-basis: calc(100% - 4rem); }
+  .manage .grow + button { margin-left: auto; }
+}

@@ -6,36 +6,36 @@ import { fmtDateTime, SUBJECTS, toLocalInput } from '../lib/utils'
 // Formulaires de chaque type de contenu : [clé, libellé, type, options]
 const FORMS = {
   chapters: {
+    group: 'subject', // ordre réglé par les flèches, à l'intérieur de ce groupe
     label: 'Chapitres',
     title: (r) => `${SUBJECTS[r.subject]} · ${r.title}`,
-    empty: { subject: 'histoire', title: '', position: 1 },
+    empty: { subject: 'histoire', title: '' },
     fields: [
       ['subject', 'Matière', 'select', SUBJECTS],
       ['title', 'Titre du chapitre', 'text'],
-      ['position', 'Ordre', 'number'],
     ],
   },
   lessons: {
+    group: 'chapter_id', // ordre réglé par les flèches, à l'intérieur de ce groupe
     label: 'Cours',
     title: (r) => r.title,
-    empty: { chapter_id: '', title: '', pdf_url: '', position: 1 },
+    empty: { chapter_id: '', title: '', pdf_url: '' },
     fields: [
       ['chapter_id', 'Chapitre', 'chapter'],
       ['title', 'Titre de la leçon', 'text'],
       ['pdf_url', 'Cours en PDF', 'pdf'],
-      ['position', 'Ordre', 'number'],
     ],
   },
   series: {
+    group: 'chapter_id', // ordre réglé par les flèches, à l'intérieur de ce groupe
     label: 'Séries',
     title: (r) => r.title,
-    empty: { chapter_id: '', title: '', statement_pdf_url: '', correction_pdf_url: '', position: 1 },
+    empty: { chapter_id: '', title: '', statement_pdf_url: '', correction_pdf_url: '' },
     fields: [
       ['chapter_id', 'Chapitre', 'chapter'],
       ['title', 'Titre', 'text'],
       ['statement_pdf_url', 'Énoncé en PDF', 'pdf'],
       ['correction_pdf_url', 'Réponses en PDF (facultatif)', 'pdf'],
-      ['position', 'Ordre', 'number'],
     ],
   },
   lives: {
@@ -98,11 +98,40 @@ export default function Manage() {
   const [rows, reload] = useData(() => api.list(table, cfg.order), [table])
   const [chapters, reloadChapters] = useData(() => api.list('chapters'))
 
+  // La liste suit l'ordre vu par les élèves : par matière, puis chapitre, puis position.
+  const subjects = Object.keys(SUBJECTS)
+  const sortedChapters = [...(chapters || [])].sort((a, b) => subjects.indexOf(a.subject) - subjects.indexOf(b.subject) || a.position - b.position)
+  const rank = (r) => (table === 'chapters' ? subjects.indexOf(r.subject) : sortedChapters.findIndex((c) => c.id === r.chapter_id))
+  const list = cfg.group && rows ? [...rows].sort((a, b) => rank(a) - rank(b) || a.position - b.position) : rows
+  const siblings = (r) => (list || []).filter((x) => x[cfg.group] === r[cfg.group])
+
+  const [moving, setMoving] = useState(false)
+  const move = async (r, step) => {
+    const group = siblings(r)
+    const i = group.findIndex((x) => x.id === r.id)
+    ;[group[i], group[i + step]] = [group[i + step], group[i]]
+    setMoving(true)
+    setMsg('')
+    try {
+      // On renumérote tout le groupe : cela corrige aussi les anciens doublons.
+      for (const [k, x] of group.entries()) if (x.position !== k + 1) await api.save(table, { ...x, position: k + 1 })
+    } catch (err) {
+      setMsg('Erreur : ' + err.message)
+    }
+    await reload()
+    if (table === 'chapters') await reloadChapters()
+    setMoving(false)
+  }
+
   const switchTo = (t) => (setTable(t), setEditing(null), setMsg(''))
   const save = async (e) => {
     e.preventDefault()
     try {
-      await api.save(table, editing)
+      let row = editing
+      // Nouvel élément, ou déplacé vers un autre chapitre : il se place à la fin.
+      if (cfg.group && rows.find((r) => r.id === row.id)?.[cfg.group] !== row[cfg.group])
+        row = { ...row, position: Math.max(0, ...siblings(row).map((x) => x.position)) + 1 }
+      await api.save(table, row)
       setEditing(null)
       setMsg('Enregistré et publié')
       reload()
@@ -141,11 +170,20 @@ export default function Manage() {
         <div className="card" style={{ padding: '.25rem 1rem' }}>
           <div className="row spread" style={{ padding: '.6rem 0' }}>
             <b>{rows?.length ?? '…'} élément(s)</b>
-            <button className="btn sm" onClick={() => (setMsg(''), setEditing({ ...cfg.empty }))}>Ajouter</button>
+            <button className="btn sm" disabled={!rows} onClick={() => (setMsg(''), setEditing({ ...cfg.empty }))}>Ajouter</button>
           </div>
-          <ul className="list" style={{ borderTop: '1px solid var(--line)' }}>
-            {rows?.map((r) => (
+          <ul className="list manage" style={{ borderTop: '1px solid var(--line)' }}>
+            {list?.map((r) => {
+              const group = cfg.group ? siblings(r) : []
+              const i = group.findIndex((x) => x.id === r.id)
+              return (
               <li key={r.id}>
+                {cfg.group && (
+                  <div className="order">
+                    <button type="button" aria-label="Monter" title="Monter" disabled={moving || i === 0} onClick={() => move(r, -1)}>▲</button>
+                    <button type="button" aria-label="Descendre" title="Descendre" disabled={moving || i === group.length - 1} onClick={() => move(r, 1)}>▼</button>
+                  </div>
+                )}
                 <div className="grow">
                   <div style={{ fontWeight: 600 }}>{cfg.title(r)}</div>
                   {r.chapter_id && <div className="small muted">{chapters?.find((c) => c.id === r.chapter_id)?.title}</div>}
@@ -153,7 +191,8 @@ export default function Manage() {
                 <button className="btn sm ghost" onClick={() => (setMsg(''), setEditing({ ...r }))}>Modifier</button>
                 <button className="btn sm danger" onClick={() => remove(r)}>Supprimer</button>
               </li>
-            ))}
+              )
+            })}
           </ul>
         </div>
       )}

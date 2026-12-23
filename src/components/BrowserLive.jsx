@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Clock from './Clock'
 import { openCamera } from '../lib/camera'
 import { publish, recorderType, watch } from '../lib/rtc'
 import { connectYouTube, preloadGoogle, savedToken, uploadReplay, youtubeLinkEnabled } from '../lib/youtube'
@@ -21,7 +22,7 @@ function StreamVideo({ stream, muted }) {
 }
 
 // Élève : direct de l'enseignant dans la salle. Se reconnecte tout seul si la connexion tombe.
-export function RtcViewer({ sessionId }) {
+export function RtcViewer({ sessionId, since }) {
   const [stream, setStream] = useState(null)
   const [muted, setMuted] = useState(true) // le navigateur n'autorise la lecture automatique qu'en muet
   const [msg, setMsg] = useState('Connexion au direct…')
@@ -54,6 +55,7 @@ export function RtcViewer({ sessionId }) {
   return (
     <div className="video">
       {stream && <StreamVideo stream={stream} muted={muted} />}
+      {stream && since && <span className="live-clock"><i /><Clock since={since} /></span>}
       {msg && <div className="video-empty video-overlay">{msg}</div>}
       {stream && muted && (
         <button className="btn sm unmute" onClick={() => setMuted(false)}>Activer le son</button>
@@ -78,6 +80,9 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
   const [ytBusy, setYtBusy] = useState(false)
   const [ytHint, setYtHint] = useState('')
   const endDialog = useRef(null)
+  const [publishYt, setPublishYt] = useState(true) // publier le replay sur YouTube à la fin ?
+  const [replayBlob, setReplayBlob] = useState(null)
+  const [startedAt, setStartedAt] = useState(null)
   const s = useRef({}) // stream, pc, recorder, finished (promesse du fichier)
 
   useEffect(() => {
@@ -125,7 +130,7 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
 
   const start = async (force = false) => {
     if (force && !confirm(`Couper la diffusion de ${live.rtc_host_name} et diffuser à sa place ?`)) return
-    const yt = askYouTube()
+    const yt = publishYt ? askYouTube() : Promise.resolve(null)
     setBusy(true)
     setErr('')
     setRecord(null)
@@ -151,6 +156,7 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
         s.current.recorder = recorder
       }
       await onSave({}) // recharge le direct
+      setStartedAt(Date.now())
       setOn(true)
     } catch (e) {
       stopAll()
@@ -163,25 +169,14 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
     setBusy(false)
   }
 
-  // La confirmation est une fenêtre de la page (pas confirm()) : le clic sur « Oui » peut ouvrir la fenêtre Google, même sur téléphone
-  const stop = async () => {
-    endDialog.current?.close()
-    const yt = askYouTube() // la connexion YouTube dure 1 h : on la renouvelle si besoin, pendant le clic
-    const finished = s.current.finished
-    stopAll()
-    setOn(false)
-    await onSave({ rtc_session: null, rtc_host: null, rtc_host_name: null, status: 'ended' }).catch((e) => setErr(e.message))
-    if (!finished) return
-    const blob = await finished
-    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm'
-    setRecord({ url: URL.createObjectURL(blob), name: `${live.title.replace(/[^\w\- ]+/g, '').trim() || 'direct'}.${ext}` })
-    const token = await yt
-    if (!token) return
+  // Envoie le cours sur YouTube et fait de la vidéo le replay de la salle
+  const sendReplay = async (token, blob) => {
     setUpload({ progress: 0 })
     try {
       const day = new Date(live.starts_at).toLocaleDateString('fr-FR')
       const v = await uploadReplay(token, blob, { title: `${live.title} (${day})`, description: live.description }, (progress) => setUpload({ progress }))
       await onSave({ replay_url: `https://youtu.be/${v.id}` })
+      setReplayBlob(null)
       setUpload({
         done: true,
         msg: v.privacy === 'private'
@@ -190,8 +185,31 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
         error: v.privacy === 'private',
       })
     } catch (e) {
-      setUpload({ error: true, msg: `Le replay n’a pas pu être envoyé : ${e.message}. Téléchargez la vidéo ci-dessous pour la garder.` })
+      setUpload({ error: true, msg: `Le replay n’a pas pu être envoyé : ${e.message}. Vous pouvez réessayer ou télécharger la vidéo.` })
     }
+  }
+
+  // La confirmation est une fenêtre de la page (pas confirm()) : le clic sur « Oui » peut ouvrir la fenêtre Google, même sur téléphone
+  const stop = async () => {
+    endDialog.current?.close()
+    const wantYt = publishYt
+    const yt = wantYt ? askYouTube() : Promise.resolve(null) // la connexion dure 1 h : on la renouvelle si besoin, pendant le clic
+    const finished = s.current.finished
+    stopAll()
+    setOn(false)
+    await onSave({ rtc_session: null, rtc_host: null, rtc_host_name: null, status: 'ended' }).catch((e) => setErr(e.message))
+    if (!finished) return
+    const blob = await finished
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm'
+    setRecord({ url: URL.createObjectURL(blob), name: `${live.title.replace(/[^\w\- ]+/g, '').trim() || 'direct'}.${ext}` })
+    setReplayBlob(blob) // gardée : on peut encore la publier plus tard
+    const token = await yt
+    if (token) await sendReplay(token, blob)
+  }
+  // Publication après coup (choix « non » à la fin, ou envoi échoué) : le clic ouvre la fenêtre Google si besoin
+  const publishNow = async () => {
+    const token = await askYouTube()
+    if (token) await sendReplay(token, replayBlob)
   }
 
   const toggle = (kind, value, set) => {
@@ -215,6 +233,11 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
           )}
         </div>
       ) : on ? (
+        <>
+        <div className="clock-row">
+          <Clock since={live.live_started_at || startedAt || Date.now()} />
+          <span className="small muted">durée du direct</span>
+        </div>
         <div className="controls">
           <button type="button" className={`btn ${mic ? 'ghost' : 'off'}`} aria-pressed={!mic} onClick={() => toggle('audio', !mic, setMic)}>
             {mic ? 'Couper le micro' : 'Activer le micro'}
@@ -224,6 +247,7 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
           </button>
           <button type="button" className="btn end" onClick={() => endDialog.current.showModal()}>Terminer le direct</button>
         </div>
+        </>
       ) : live.status !== 'ended' ? (
         <div className="row">
           <button type="button" className="btn ok" onClick={() => start()} disabled={busy}>
@@ -243,7 +267,13 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
       <dialog ref={endDialog} className="modal" onClick={(e) => e.target === endDialog.current && endDialog.current.close()}>
         <div className="modal-body">
           <h2>Terminer le direct ?</h2>
-          <p className="muted">Le cours se termine pour tous les élèves{youtubeLinkEnabled ? ' et le replay est envoyé sur YouTube' : ''}.</p>
+          <p className="muted">Le cours se termine pour tous les élèves.</p>
+          {youtubeLinkEnabled && (
+            <label className="check switch">
+              <input type="checkbox" checked={publishYt} onChange={(e) => setPublishYt(e.target.checked)} />
+              <span>Publier le replay sur YouTube</span>
+            </label>
+          )}
           <div className="modal-actions">
             <button type="button" className="btn ghost" autoFocus onClick={() => endDialog.current.close()}>Continuer le direct</button>
             <button type="button" className="btn end" onClick={stop}>Oui, terminer</button>
@@ -251,17 +281,21 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
         </div>
       </dialog>
       {youtubeLinkEnabled && !upload && live.status !== 'ended' && (
-        <div className={`yt ${ytOk && savedToken() ? 'ok' : ''}`}>
-          <div>
-            <b>{ytBusy ? 'Connexion à YouTube…' : ytOk && savedToken() ? 'YouTube connecté' : 'YouTube non connecté'}</b>
-            <div className="small">
-              {ytBusy ? 'Terminez dans la fenêtre Google qui vient de s’ouvrir.'
-                : ytOk && savedToken() ? 'Le cours sera envoyé sur votre chaîne à la fin du direct.'
-                : ytErr ? `Cause : ${ytErr}. ${ytHint}`
-                : 'Connectez votre chaîne pour que le cours devienne le replay ; sinon il sera proposé au téléchargement.'}
-            </div>
-          </div>
-          {!(ytOk && savedToken()) && (
+        <div className={`yt ${publishYt && ytOk && savedToken() ? 'ok' : ''}`}>
+          <label className="check switch" style={{ margin: 0, flex: 1, minWidth: 200 }}>
+            <input type="checkbox" checked={publishYt} onChange={(e) => setPublishYt(e.target.checked)} />
+            <span>
+              <b>Publier le replay sur YouTube</b>
+              <span className="small" style={{ display: 'block' }}>
+                {!publishYt ? 'Non : le cours sera seulement proposé au téléchargement à la fin.'
+                  : ytBusy ? 'Terminez dans la fenêtre Google qui vient de s’ouvrir.'
+                  : ytOk && savedToken() ? 'YouTube connecté : le cours sera envoyé sur votre chaîne à la fin du direct.'
+                  : ytErr ? `Non connecté. Cause : ${ytErr}. ${ytHint}`
+                  : 'Connectez votre chaîne maintenant ou au démarrage du direct.'}
+              </span>
+            </span>
+          </label>
+          {publishYt && !(ytOk && savedToken()) && (
             <button type="button" className="btn sm" disabled={ytBusy} onClick={askYouTube}>{ytBusy ? 'En cours…' : 'Connecter YouTube'}</button>
           )}
         </div>
@@ -280,9 +314,14 @@ export function Broadcaster({ live, me, isAdmin, onSave, onLocalStream }) {
       )}
       {upload?.msg && <div className={`alert ${upload.error ? '' : 'ok'}`} style={{ margin: 0 }}>{upload.msg}</div>}
       {record && (
-        <p className="small" style={{ margin: 0 }}>
-          Copie du cours sur cet appareil : <a href={record.url} download={record.name}>télécharger la vidéo</a>.
-        </p>
+        <div className="stack" style={{ gap: '.5rem' }}>
+          {youtubeLinkEnabled && replayBlob && (!upload || upload.error) && (
+            <button type="button" className="btn" onClick={publishNow}>Publier le replay sur YouTube</button>
+          )}
+          <p className="small" style={{ margin: 0 }}>
+            Copie du cours sur cet appareil : <a href={record.url} download={record.name}>télécharger la vidéo</a>.
+          </p>
+        </div>
       )}
     </div>
   )

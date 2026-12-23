@@ -66,7 +66,13 @@ export default async function handler(req, res) {
         sessionDescription: { type: 'offer', sdp },
         tracks: tracks.map((x) => ({ location: 'local', mid: x.mid, trackName: x.trackName })),
       })
-      await patchLive(p, liveId, { rtc_session: s.sessionId, status: 'live' })
+      // Heure de début : gardée si le direct reprend après un rechargement. Sans la colonne (script 007 pas lancé), on ignore.
+      const started = await fetch(`${SB_URL}/rest/v1/lives?id=eq.${liveId}&select=status,live_started_at`, { headers: p.headers })
+        .then((r) => (r.ok ? r.json() : []))
+        .then(([cur]) => (cur?.status === 'live' && cur.live_started_at) || new Date().toISOString())
+        .catch(() => null)
+      await patchLive(p, liveId, { rtc_session: s.sessionId, status: 'live', ...(started && { live_started_at: started }) })
+        .catch(() => patchLive(p, liveId, { rtc_session: s.sessionId, status: 'live' }))
       return res.json({ sessionId: s.sessionId, sdp: t.sessionDescription.sdp })
     }
 
